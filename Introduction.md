@@ -1,5 +1,3 @@
-# Easy Config
-
 Easy Config is a JSON5/TOML config library for Minecraft mods on Fabric and NeoForge. You just annotate a
 plain Java class with `@Config`, hand it to a builder, and get back a `ConfigHolder` that handles
 file path resolution, read/write operations, corrupt-file recovery, copies, validation, and 
