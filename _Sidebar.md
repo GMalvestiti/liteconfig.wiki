@@ -1,8 +1,11 @@
+Introduction
 * [[Home]]
 * [[Setup]]
 * [[Quickstart]]
-### Config File
+Config File
+* [[Names and Paths]]
 * [[File Formats (JSON5 and TOML)]]
-* [[Quickstart]]
-* [[Quickstart]]
+* [[Field Entries]]
+* [[Validation and Lifecycle Hooks]]
+* [[Validation and Lifecycle Hooks]]
 
