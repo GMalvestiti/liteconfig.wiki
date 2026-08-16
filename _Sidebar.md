@@ -7,5 +7,5 @@
 * [[File Format (JSON5 and TOML)]]
 * [[Field Entries]]
 * [[Validation and Lifecycle Hooks]]
-* [[Validation and Lifecycle Hooks]]
+* [[Config Groups]]
 
