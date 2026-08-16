@@ -1,5 +1,3 @@
-## Setup
-
 Artifacts are published to Maven Central under the group `com.gmalvestiti.minecraft`, with one
 artifact per loader:
 
