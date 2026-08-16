@@ -1,8 +1,8 @@
-Introduction
+#### Introduction
 * [[Home]]
 * [[Setup]]
 * [[Quickstart]]
-Config File
+#### Config File
 * [[Names and Paths]]
 * [[File Formats (JSON5 and TOML)]]
 * [[Field Entries]]
