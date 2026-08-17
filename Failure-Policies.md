@@ -12,10 +12,10 @@ EasyConfig.holder(MyModConfig.class)
 
 Use `failurePolicy(policy)` as a shorthand to set all three at once.
 
-| Policy | On failure | Use when |
-|---|---|---|
-| `FALLBACK` | Logs and degrades gracefully | User-facing errors that should not crash the game |
-| `STRICT` | Throws `EasyConfigException` | Tests, or operations where silent failure is worse than crashing |
+| Policy | On failure |
+|---|---|
+| `FALLBACK` | Logs and degrades gracefully |
+| `STRICT` | Throws `EasyConfigException` |
 
 **Important distinction — recoverable failures vs. defects:**
 
