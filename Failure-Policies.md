@@ -1,43 +1,44 @@
-Each operation family has its own `FailurePolicy`, independent of the others, defaulting to
-`FALLBACK`:
+Each operation family has its own config-wide `FailurePolicy`, independent of the others and
+defaulting to `FALLBACK`. Declare them on `@Config` so every holder of that config follows the same
+rules:
 
 ```java
-EasyConfig.holder(MyModConfig.class)
-    .modId("mymod")
-    .readFailurePolicy(FailurePolicy.FALLBACK)   // corrupt/invalid file → back it up, restore defaults
-    .writeFailurePolicy(FailurePolicy.STRICT)    // save failure → throw EasyConfigException
-    .updateFailurePolicy(FailurePolicy.FALLBACK) // invalid edit → discard, keep current state
-    .create();
+@Config(
+    name = "mymod",
+    readFailurePolicy = FailurePolicy.FALLBACK,   // corrupt/invalid file → back it up, restore defaults
+    writeFailurePolicy = FailurePolicy.STRICT,    // save failure → throw LiteConfigException
+    updateFailurePolicy = FailurePolicy.FALLBACK  // invalid edit → discard, keep current state
+)
+public final class MyModConfig {
+}
 ```
-
-Use `failurePolicy(policy)` as a shorthand to set all three at once.
 
 | Policy | On failure |
 |---|---|
 | `FALLBACK` | Logs and degrades gracefully |
-| `STRICT` | Throws `EasyConfigException` |
+| `STRICT` | Throws `LiteConfigException` |
 
-**Important distinction — recoverable failures vs. defects:**
+**Recoverable failures and configuration errors**
 
-`FALLBACK` only suppresses *recoverable* failures — a corrupt file, a missing field, a validation
-rejection. *Defects* are always re-thrown regardless of policy. A defect is a programming mistake
-in the mod itself: a `null` mutator, a config model that violates Easy Config rules, a validator
-that throws an unexpected exception.
+`FALLBACK` handles anticipated runtime failures such as a corrupt file or a rejected value.
+Configuration and API errors still propagate regardless of policy: examples include a `null`
+mutator, an invalid config model, or a validator that throws unexpectedly. This keeps declaration
+problems visible during development while allowing deployed configs to recover from editable data.
 
-Every `EasyConfigException` carries a `ConfigError` code. Branch on the code rather than on
+Every `LiteConfigException` carries a `ConfigError` code. Branch on the code rather than on
 message text:
 
 ```java
 try {
     holder.load();
-} catch (EasyConfigException ex) {
+} catch (LiteConfigException ex) {
     if (ex.error() == ConfigError.IO_LOAD_FAILURE) {
         // file is gone or unreadable
     }
 }
 ```
 
-**Read fallback behavior:** when `FALLBACK` handles a corrupt or invalid file found during `create()`
-or `load()`, the bad file is renamed to `<filename>.corrupt-<timestamp>` and the defaults are
-written in its place. The holder starts (or continues) in a clean state, and the player can
-recover their values from the backup.
+**Read fallback behavior:** when `FALLBACK` handles a corrupt or invalid file, the bad file is
+renamed to `<filename>.corrupt-<timestamp>` and defaults become the published state. During
+`create()`, those defaults are immediately written in its place. A later `load()` keeps them in
+memory until the next save. The player can recover the original values from the backup.
