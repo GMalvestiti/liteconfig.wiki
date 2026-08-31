@@ -17,12 +17,22 @@ public final class MyModConfigCloner implements StateCloner<MyModConfig> {
 ```
 
 ```java
-EasyConfig.holder(MyModConfig.class)
+@Config(
+    name = "mymod",
+    stateCloner = MyModConfigCloner.class
+)
+public final class MyModConfig {
+    public int hudScale;
+}
+```
+
+```java
+LiteConfig.holder(MyModConfig.class)
     .modId("mymod")
-    .stateCloner(new MyModConfigCloner())
     .create();
 ```
 
-A custom `StateCloner` must return a fully independent object. Any field left as a shared
-reference will silently alias between the published state and every copy derived from it,
-which produces hard-to-diagnose corruption bugs when either side mutates the shared value.
+A custom `StateCloner` needs a no-argument constructor and must preserve every persisted field in a
+fully independent object. The cloner belongs to the config declaration, so every holder uses the
+same copy behavior regardless of its runtime base directory. Deep-copy mutable children such as
+lists, maps, and nested settings; immutable values may be reused safely.
