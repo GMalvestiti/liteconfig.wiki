@@ -83,24 +83,3 @@ they throw under `STRICT`. Under `FALLBACK`, `load` logs and skips the operation
 return a rejected `UpdateResult`. `save` still writes the current state. The config itself is not
 frozen: it is shared with every other holder of the same class, so a value another holder changes
 is visible through `data()` here too.
-
-## One config, one state
-
-A config is registered once per config directory. Building a second holder for the same class hands
-back another handle onto that registration, so both agree on the values and both see each other's
-changes:
-
-```java
-ConfigHolder<MyModConfig> hud = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
-ConfigHolder<MyModConfig> commands = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
-
-hud.updateAndSave(config -> config.hudScale = 3);
-
-commands.data().hudScale; // 3
-```
-
-The first build reads the file and resolves the options; a later build reuses that registration
-rather than re-reading or reconfiguring it. Each holder can add its own listeners. Call `close()`
-when a holder is no longer needed; this removes listeners registered through that holder and releases
-the shared registration after its last holder closes. `data()` and `metadata()` remain readable on a
-closed holder, while lifecycle and mutation operations are rejected.
