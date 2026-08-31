@@ -28,8 +28,7 @@ public final class RulesConfig {
 Nested objects follow the same rule. Marking a nested object or a containing config syncs its
 persisted leaves; marking a leaf syncs only that leaf.
 
-`holder.metadata().synced()` exposes the flattened synced properties, which is useful when building
-a config screen.
+`holder.metadata().synced()` exposes the flattened synced properties.
 
 ## Lifecycle
 
