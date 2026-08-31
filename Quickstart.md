@@ -1,13 +1,13 @@
-The three terminal builder methods correspond to three threading models:
+The builder creates either a mutable or read-only holder. Every holder exposes synchronous methods
+for calling-thread work and asynchronous methods backed by the shared config worker:
 
-| Method | Thread safety | Best fit |
+| Builder call | Behavior | Best fit |
 |---|---|---|
-| `create()` | Caller's thread only | Regular single-threaded config |
-| `createAsync()` | Safe from any thread | Shared or background access |
-| `createImmutable()` | Read-only, safe from any thread | Config that never mutates at runtime |
+| `create()` | Allows synchronous and asynchronous changes | Regular runtime config |
+| `readOnly().create()` | Refuses loads and updates | Config a mod reads but never changes |
 
-Declare the config class. Fields must be public, initialized to their defaults, and the class must
-have a public no-argument constructor.
+Declare the config class. Initialize persisted fields to their defaults and provide a public
+no-argument constructor:
 
 ```java
 @Config(name = "mymod") // format defaults to JSON5
@@ -35,7 +35,7 @@ returns:
 ```java
 public final class MyMod implements ModInitializer {
 
-    public static final ConfigHolder<MyModConfig> CONFIG = EasyConfig.holder(MyModConfig.class)
+    public static final ConfigHolder<MyModConfig> CONFIG = LiteConfig.holder(MyModConfig.class)
         .modId("mymod")
         .create();
 }
