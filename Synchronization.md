@@ -59,7 +59,7 @@ Packet bytes are immutable after construction.
 
 ## Nested values and codecs
 
-Built-in leaf types include primitive values, strings, characters, enums, `List<T>`, and
+Built-in leaf types include primitive values, strings, characters, enums, `List<T>`, `Set<T>`, and
 `Map<K, V>`. Collection element, key, and value types may themselves be built-in collections or
 types with registered stream codecs. Nested config objects are flattened into their synced leaves.
 A custom leaf needs a codec registered during common initialization before any holder using that
