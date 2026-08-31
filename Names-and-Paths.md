@@ -49,14 +49,14 @@ file name or in the path to avoid collisions with other mods:
 ```
 
 Two config types that resolve to the same absolute path fail at holder construction with
-`ConfigError.CONFLICTING_CONFIG_PATH`. This is detected globally across all holders in the
-process.
+`ConfigError.CONFLICTING_CONFIG_PATH`. Ownership comparisons are case-insensitive on every
+operating system, and conflicts are detected globally across all holders in the process.
 
 To relocate the config root — for example, into a per-world directory or a temp directory in
 tests — override `baseDir` on the builder:
 
 ```java
-EasyConfig.holder(MyModConfig.class)
+LiteConfig.holder(MyModConfig.class)
     .modId("mymod")
     .baseDir(FabricLoader.getInstance().getConfigDir().resolve("mymod"))
     .create();
