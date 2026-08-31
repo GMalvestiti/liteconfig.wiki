@@ -1,5 +1,3 @@
-# Sync
-
 Sync sends selected server config values to connected clients. It is useful for values clients must
 render or enforce consistently, such as a feature switch or a team-size limit.
 
