@@ -4,8 +4,9 @@ MyModConfig mine = holder.copy();     // deep copy you own, safe to mutate freel
 ```
 
 `data()` returns the live published snapshot. It is cheap — no locking, no copying — and is the
-right choice for hot paths. The returned object is shared with every concurrent reader — mutating it would corrupt the live state. Take a `copy()` when you need to hold a reading that cannot shift while you examine
-multiple fields at once, or when you need to mutate values locally before applying them.
+right choice for hot paths. The returned object is shared with every concurrent reader, so mutating
+it would corrupt the live state. Use `copy()` when several fields must come from one stable snapshot,
+or when you need to edit values locally before applying them.
 
 ```java
 holder.update(config -> config.showHints = false);   // publish in memory only
@@ -24,10 +25,16 @@ if (!result.accepted()) {
 }
 ```
 
-Holders built with `createAsync()` add non-blocking variants that return `CompletableFuture`:
+Every holder also provides asynchronous variants that queue work on the shared config worker and
+return `CompletableFuture`:
 
 ```java
-AsyncConfigHolder<MyModConfig> holder = /* ... */;
+ConfigHolder<MyModConfig> holder = /* ... */;
 holder.saveAsync();
 holder.updateAndSaveAsync(config -> config.hudScale = 3).thenAccept(result -> { /* ... */ });
 ```
+
+All lifecycle operations for one config are serialized on its worker lane. Synchronous methods wait
+for their queued work; asynchronous methods return its `CompletableFuture`. Starting another config
+operation from a mutator or lifecycle hook is rejected as `NESTED_CONFIG_OPERATION`, so compose
+follow-up work after the current call or future completes.
