@@ -1,36 +1,106 @@
-The terminal builder method you call determines the holder implementation. All three expose the
-same `ConfigHolder` API; `createAsync()` returns the wider `AsyncConfigHolder` which adds
-non-blocking `*Async` variants.
+Every holder exposes one `ConfigHolder` API. Choose a mutable or read-only holder when building it,
+then choose synchronous or asynchronous execution for each operation.
 
-| Method | Where work runs | Thread safety | Best fit |
-|---|---|---|---|
-| `create()` | Calling thread, inline | Confine to one thread (e.g. the server thread) | Regular runtime config |
-| `createAsync()` | Shared config worker thread | Safe from any thread | Config accessed from multiple threads |
-| `createImmutable()` | Frozen at build time | Read-only, safe from any thread | Startup-only config |
+| Builder call | Behavior | Best fit |
+|---|---|---|
+| `create()` | Allows loads and updates | Regular runtime config |
+| `readOnly().create()` | Refuses loads and updates | Config a mod reads but never changes |
 
 ```java
-// Single-threaded — all operations run on whichever thread calls them
-ConfigHolder<MyModConfig> simple = EasyConfig.holder(MyModConfig.class)
+ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class)
     .modId("mymod")
     .create();
 
-// Thread-safe — operations are submitted to the worker; blocking callers wait
-AsyncConfigHolder<MyModConfig> async = EasyConfig.holder(MyModConfig.class)
-    .modId("mymod")
-    .createAsync();
+config.update(values -> values.hudScale = 3);       // runs on the calling thread
+config.saveAsync();                                  // queues work on the config worker
 
-// Immutable — loaded once during create; update and reset are refused
-ConfigHolder<MyModConfig> immutable = EasyConfig.holder(MyModConfig.class)
+ConfigHolder<MyModConfig> readOnly = LiteConfig.holder(MyModConfig.class)
     .modId("mymod")
-    .createImmutable();
+    .readOnly()
+    .create();
 ```
 
-**Async:** the blocking methods (`load`, `save`, `update`, `updateAndSave`) submit work to the
-worker and join. Calling them from inside a config hook or lifecycle listener will deadlock
-and is reported as `ConfigError.BLOCKING_CALL_ON_CONFIG_THREAD`. Use the `*Async` variants
-(`loadAsync`, `saveAsync`, `updateAsync`, `updateAndSaveAsync`) when you are already on the config
-thread or simply do not want to block. Those methods are exclusive to `AsyncConfigHolder`.
+**Execution:** every lifecycle operation is serialized on the config's worker lane. `load`, `save`,
+`update`, and `updateAndSave` wait for completion; their `*Async` counterparts return the queued
+operation's `CompletableFuture`. Starting another config operation from a mutator or lifecycle hook
+is rejected as `NESTED_CONFIG_OPERATION`; compose follow-up work after the current call or future.
 
-**Immutable:** `update`, `reset`, and their variants are refused through the update failure policy
-— they throw under `STRICT` and return a rejected `UpdateResult` under `FALLBACK`. `load` and
-`save` still work: a reload replaces the published state wholesale.
+**Read-only:** `update` and `load` are refused through the matching failure policy —
+they throw under `STRICT`. Under `FALLBACK`, `load` logs and skips the operation, while updates
+return a rejected `UpdateResult`. `save` still writes the current state. The config itself is not
+frozen: it is shared with every other holder of the same class, so a value another holder changes
+is visible through `data()` here too.
+
+## One config, one state
+
+A config is registered once per config directory. Building a second holder for the same class hands
+back another handle onto that registration, so both agree on the values and both see each other's
+changes:
+
+```java
+ConfigHolder<MyModConfig> hud = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
+ConfigHolder<MyModConfig> commands = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
+
+hud.updateAndSave(config -> config.hudScale = 3);
+
+commands.data().hudScale; // 3
+```
+
+The first build reads the file and resolves the options; a later build reuses that registration
+rather than re-reading or reconfiguring it. Each holder can add its own listeners. Call `close()`
+when a holder is no longer needed; this removes listeners registered through that holder and releases
+the shared registration after its last holder closes. `data()` and `metadata()` remain readable on a
+closed holder, while lifecycle and mutation operations are rejected.
+Every holder exposes one `ConfigHolder` API. Choose a mutable or read-only holder when building it,
+then choose synchronous or asynchronous execution for each operation.
+
+| Builder call | Behavior | Best fit |
+|---|---|---|
+| `create()` | Allows loads and updates | Regular runtime config |
+| `readOnly().create()` | Refuses loads and updates | Config a mod reads but never changes |
+
+```java
+ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class)
+    .modId("mymod")
+    .create();
+
+config.update(values -> values.hudScale = 3);       // runs on the calling thread
+config.saveAsync();                                  // queues work on the config worker
+
+ConfigHolder<MyModConfig> readOnly = LiteConfig.holder(MyModConfig.class)
+    .modId("mymod")
+    .readOnly()
+    .create();
+```
+
+**Execution:** every lifecycle operation is serialized on the config's worker lane. `load`, `save`,
+`update`, and `updateAndSave` wait for completion; their `*Async` counterparts return the queued
+operation's `CompletableFuture`. Starting another config operation from a mutator or lifecycle hook
+is rejected as `NESTED_CONFIG_OPERATION`; compose follow-up work after the current call or future.
+
+**Read-only:** `update` and `load` are refused through the matching failure policy —
+they throw under `STRICT`. Under `FALLBACK`, `load` logs and skips the operation, while updates
+return a rejected `UpdateResult`. `save` still writes the current state. The config itself is not
+frozen: it is shared with every other holder of the same class, so a value another holder changes
+is visible through `data()` here too.
+
+## One config, one state
+
+A config is registered once per config directory. Building a second holder for the same class hands
+back another handle onto that registration, so both agree on the values and both see each other's
+changes:
+
+```java
+ConfigHolder<MyModConfig> hud = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
+ConfigHolder<MyModConfig> commands = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
+
+hud.updateAndSave(config -> config.hudScale = 3);
+
+commands.data().hudScale; // 3
+```
+
+The first build reads the file and resolves the options; a later build reuses that registration
+rather than re-reading or reconfiguring it. Each holder can add its own listeners. Call `close()`
+when a holder is no longer needed; this removes listeners registered through that holder and releases
+the shared registration after its last holder closes. `data()` and `metadata()` remain readable on a
+closed holder, while lifecycle and mutation operations are rejected.
