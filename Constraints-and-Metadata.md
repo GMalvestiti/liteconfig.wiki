@@ -65,8 +65,7 @@ available through metadata but do not generate file comments.
 
 ## Reading the metadata
 
-`ConfigHolder#metadata()` returns everything the annotations say, which is what a settings screen, a
-command, or a documentation generator needs.
+`ConfigHolder#metadata()` returns everything the annotations define and more.
 
 ```java
 ConfigMetadata metadata = holder.metadata();
