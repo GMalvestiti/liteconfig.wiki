@@ -32,7 +32,7 @@ persisted leaves; marking a leaf syncs only that leaf.
 
 ## Lifecycle
 
-Sync is one-way and server-authoritative. Creating a holder loads that config and registers its
+Sync is one-way and server-authoritative. Creating a holder loads that config and defers the registration of its
 synced values; configs without a holder are never loaded or added to the network registry.
 
 When a client joins, the server sends the cached SHA-256 hash of each synced config it has loaded.
