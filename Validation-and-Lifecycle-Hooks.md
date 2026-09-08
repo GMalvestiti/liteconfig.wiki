@@ -1,5 +1,5 @@
-Implement `ConfigExtension` on the config class to participate in the load/save/validate
-lifecycle:
+Implement `ConfigExtension` when the config class itself needs to participate in load, save, or
+validation.
 
 ```java
 @Config(name = "mymod")
@@ -10,19 +10,16 @@ public final class MyModConfig implements ConfigExtension {
 
     @Override
     public void afterLoad() {
-        // Fix up values after loading — clamp ranges, derive computed fields, etc.
         hudScale = Math.max(1, Math.min(8, hudScale));
     }
 
     @Override
     public void beforeSave() {
-        // Normalize values before writing to disk, if needed.
-        // Most configs leave this empty.
+        // optional normalization before writing
     }
 
     @Override
     public void validate(List<Violation> violations) {
-        // Report constraint violations. Must be side-effect free.
         if (hudScale < 1 || hudScale > 8) {
             violations.add(Violation.of("hud-scale.range", "hudScale must be between 1 and 8, was " + hudScale));
         }
@@ -30,24 +27,29 @@ public final class MyModConfig implements ConfigExtension {
 }
 ```
 
-**Hook order and contract:**
+## Hook order
 
-* `afterLoad` runs after deserialization and before validation. It does not run for updates, so an
-  update mutator must submit values that already satisfy validation.
-* `validate` runs during holder construction, after each load, and before each update is published.
-  It must be side-effect free: report invalid values rather than changing them.
-* `beforeSave` runs on a private copy immediately before serialization. Its changes reach the file
-  without changing the published state.
+- `afterLoad()` runs after deserialization and before validation.
+- `validate(...)` runs during holder creation, after each load, and before each update is published.
+- `beforeSave()` runs on a private copy immediately before serialization.
 
-Rules declared with `@Range`, `@Pattern`, and `@Length` are checked before
-`validate` and produce violations of the same kind, so a simple bound needs no hook at all. See
-[[Constraints and Metadata]]. Constraint annotations are checked against their field types when the
-holder is built; invalid combinations fail with `INVALID_CONSTRAINT` rather than being silently
-ignored during validation.
+## When to use hooks
 
-**Handling validation failures:**
+Use hooks for rules that depend on more than one field or need model-specific normalization.
 
-Under `FALLBACK` update policy, violations come back on the `UpdateResult`:
+Examples:
+
+- Clamp or normalize older on-disk values in `afterLoad()`.
+- Check that `minimum <= maximum` in `validate(...)`.
+- Sort a list before saving in `beforeSave()`.
+
+For simple bounds and fixed sets, prefer annotations such as `@Range`, `@Pattern`, `@Length`, and
+`@AllowedValues`. Those run before `validate(...)` and already appear in metadata. See
+[[Constraints and Metadata]].
+
+## Validation failures
+
+With `updateFailurePolicy = FALLBACK`, rejected updates come back on `UpdateResult`:
 
 ```java
 UpdateResult result = holder.updateAndSave(config -> config.hudScale = 99);
@@ -56,12 +58,15 @@ if (!result.accepted()) {
 }
 ```
 
-Under `STRICT`, the same violations ride on `LiteConfigException.violations()`.
+With `STRICT`, the same violations are available from `LiteConfigException.violations()`.
 
-**Validation on load:** if the file on disk contains values that fail `validate`, the behavior
-depends on `@Config.readFailurePolicy`. Under `FALLBACK`, the file is backed up and defaults are
-restored. Holder creation writes those defaults immediately; a later `load()` keeps them in memory
-until the next save. Under `STRICT`, the load throws.
+## Invalid values on load
 
-These hooks belong to the config model. To react after a holder completes a load, update, or save,
-see [[Lifecycle Listeners]].
+If the file on disk loads successfully but fails validation, behavior follows
+`@Config.readFailurePolicy`:
+
+- `FALLBACK` backs up the file and restores defaults.
+- `STRICT` throws.
+
+These hooks belong to the config model itself. If you want to react after a holder finishes a load,
+update, or save, use [[Lifecycle Listeners]] instead.

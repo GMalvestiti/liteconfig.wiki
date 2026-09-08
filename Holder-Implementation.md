@@ -1,18 +1,18 @@
-Every holder exposes one `ConfigHolder` API. Choose a mutable or read-only holder when building it,
-then choose synchronous or asynchronous execution for each operation.
+Every holder uses the same `ConfigHolder` API. You choose mutable or read-only behavior when
+building it, then choose sync or async methods per operation.
 
-| Builder call | Behavior | Best fit |
+| Builder call | Behavior | Typical use |
 |---|---|---|
-| `create()` | Allows loads and updates | Regular runtime config |
-| `readOnly().create()` | Refuses loads and updates | Config a mod reads but never changes |
+| `create()` | allows load and update operations | normal runtime config |
+| `readOnly().create()` | refuses load and update operations | config this code only reads |
 
 ```java
 ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class)
     .modId("mymod")
     .create();
 
-config.update(values -> values.hudScale = 3);       // runs on the calling thread
-config.saveAsync();                                  // queues work on the config worker
+config.update(values -> values.hudScale = 3);
+config.saveAsync();
 
 ConfigHolder<MyModConfig> readOnly = LiteConfig.holder(MyModConfig.class)
     .modId("mymod")
@@ -20,22 +20,30 @@ ConfigHolder<MyModConfig> readOnly = LiteConfig.holder(MyModConfig.class)
     .create();
 ```
 
-**Execution:** every lifecycle operation is serialized on the config's worker lane. `load`, `save`,
-`update`, and `updateAndSave` wait for completion; their `*Async` counterparts return the queued
-operation's `CompletableFuture`. Starting another config operation from a mutator or lifecycle hook
-is rejected as `NESTED_CONFIG_OPERATION`; compose follow-up work after the current call or future.
+## Worker model
 
-**Read-only:** `update` and `load` are refused through the matching failure policy —
-they throw under `STRICT`. Under `FALLBACK`, `load` logs and skips the operation, while updates
-return a rejected `UpdateResult`. `save` still writes the current state. The config itself is not
-frozen: it is shared with every other holder of the same class, so a value another holder changes
-is visible through `data()` here too.
+Each config runs its lifecycle work on one worker lane. `load`, `save`, `update`, and
+`updateAndSave` wait for completion. The async variants return `CompletableFuture`.
 
-## One config, one state
+Starting a new config operation from inside a mutator or lifecycle hook is rejected as
+`NESTED_CONFIG_OPERATION`. Queue follow-up work after the current call or future finishes.
 
-A config is registered once per config directory. Building a second holder for the same class hands
-back another handle onto that registration, so both agree on the values and both see each other's
-changes:
+## Read-only behavior
+
+A read-only holder still exposes `data()`, `copy()`, `metadata()`, and `save()`.
+
+It refuses `load()` and update operations through the configured failure policy:
+
+- Under `STRICT`, the call throws.
+- Under `FALLBACK`, `load()` logs and skips the operation, and updates return a rejected result.
+
+The underlying config is still shared. If another mutable holder changes the state, this holder sees
+that change through `data()`.
+
+## One registration per config path
+
+Lite Config registers one shared backing state per config path. Building a second holder for the
+same config does not create a second copy of the state.
 
 ```java
 ConfigHolder<MyModConfig> hud = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
@@ -46,8 +54,17 @@ hud.updateAndSave(config -> config.hudScale = 3);
 commands.data().hudScale; // 3
 ```
 
-The first build reads the file and resolves the options; a later build reuses that registration
-rather than re-reading or reconfiguring it. Each holder can add its own listeners. Call `close()`
-when a holder is no longer needed; this removes listeners registered through that holder and releases
-the shared registration after its last holder closes. `data()` and `metadata()` remain readable on a
-closed holder, while lifecycle and mutation operations are rejected.
+The first holder creation resolves the file and options. Later holders reuse the same registration.
+Each holder can still add its own listeners.
+
+## Closing a holder
+
+Call `close()` when a holder is no longer needed.
+
+Closing a holder:
+
+- Removes listeners registered through that holder.
+- Releases the shared registration after the last holder closes.
+- Still leaves `data()` and `metadata()` readable on the closed handle.
+
+Lifecycle and mutation operations are rejected after close.

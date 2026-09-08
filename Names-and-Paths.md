@@ -1,59 +1,71 @@
-The two `@Config` attributes have strictly separate responsibilities:
+`@Config.name()` and `@Config.path()` do different jobs:
 
-- **`name`** — the **file name**, and nothing else. One component only; no slashes.
-- **`path`** — the **directory** (or nested directories) under the base directory. Never a file
-  name and never a file extension.
+- `name` is the file name.
+- `path` is the directory under the base config directory.
 
-They combine under the holder's base directory:
+They combine like this:
 
-```
-<baseDir> / <@Config.path()> / <@Config.name()>.<format extension>
-   dirs          dirs                     file
+```text
+<baseDir>/<path>/<name>.<format extension>
 ```
 
-`baseDir` defaults to the platform config directory (`config/`). `path` defaults to `""`, which
-places the file directly in `baseDir`. The extension is determined by `@Config.format()` —
-`.json5` by default, `.toml` for `ConfigFormat.TOML`.
+`baseDir` defaults to the platform config directory, usually `config/`. `path` defaults to an empty
+string.
 
-| Declaration | Directory | File | Resolved path |
-|---|---|---|---|
-| `@Config(name = "mymod")` | `config/` | `mymod.json5` | `config/mymod.json5` |
-| `@Config(name = "mymod.json5")` | `config/` | `mymod.json5` | `config/mymod.json5` |
-| `@Config(name = "client", path = "mymod")` | `config/mymod/` | `client.json5` | `config/mymod/client.json5` |
-| `@Config(name = "hud", path = "mymod/gui")` | `config/mymod/gui/` | `hud.json5` | `config/mymod/gui/hud.json5` |
-| `@Config(name = "mymod", format = TOML)` | `config/` | `mymod.toml` | `config/mymod.toml` |
+| Declaration | Resolved path |
+|---|---|
+| `@Config(name = "mymod")` | `config/mymod.json5` |
+| `@Config(name = "client", path = "mymod")` | `config/mymod/client.json5` |
+| `@Config(name = "hud", path = "mymod/gui")` | `config/mymod/gui/hud.json5` |
+| `@Config(name = "mymod", format = TOML)` | `config/mymod.toml` |
 
-Any directory in `path` that does not exist is created on the first save.
+Missing directories are created on first save.
 
-**Rules for `name`:** must not be blank, must not contain `/` or `\`, and must not be exactly the
-format extension (e.g. `.json5` alone is rejected). The format extension is appended when missing,
-case-insensitively, so `MyMod.JSON5` is left alone.
+## Rules for `name`
 
-**Rules for `path`:** relative only, `/`-separated, and it must stay inside `baseDir` after
-normalization. Absolute paths and `..` escapes are rejected with
-`ConfigError.INVALID_CONFIG_PATH`.
+`name`:
 
-**Naming your files:** the mod id is not automatically part of the path. Use the mod id in the
-file name or in the path to avoid collisions with other mods:
+- Must not be blank.
+- Must not contain `/` or `\`.
+- Must not be just the format extension.
+
+If the format extension is missing, Lite Config appends it. If it is already present, it is left as
+is, case-insensitively.
+
+## Rules for `path`
+
+`path`:
+
+- Must be relative.
+- Uses `/` as separator inside the annotation value.
+- Must stay inside `baseDir` after normalization.
+
+Absolute paths and `..` escapes are rejected with `ConfigError.INVALID_CONFIG_PATH`.
+
+## Naming advice
+
+Lite Config does not automatically prefix files with the mod id. If you use generic names in the
+shared root, they can collide with other mods.
 
 ```java
-// Single file — name it after your mod
-@Config(name = "mymod")             // → config/mymod.json5
-
-// Several files — isolate them in your own directory
-@Config(name = "client", path = "mymod")   // → config/mymod/client.json5
-@Config(name = "server", path = "mymod")   // → config/mymod/server.json5
-
-// Avoid — generic names in the shared root collide with other mods
-@Config(name = "client")            // → config/client.json5 — not yours alone
+@Config(name = "mymod")             // config/mymod.json5
+@Config(name = "client", path = "mymod")
+@Config(name = "server", path = "mymod")
 ```
 
-Two config types that resolve to the same absolute path fail at holder construction with
-`ConfigError.CONFLICTING_CONFIG_PATH`. Ownership comparisons are case-insensitive on every
-operating system, and conflicts are detected globally across all holders in the process.
+Avoid this:
 
-To relocate the config root — for example, into a per-world directory or a temp directory in
-tests — override `baseDir` on the builder:
+```java
+@Config(name = "client")            // config/client.json5
+```
+
+Two config types that resolve to the same absolute path fail with
+`ConfigError.CONFLICTING_CONFIG_PATH`.
+
+## Custom base directories
+
+Override `baseDir(...)` on the builder when you want a different root, such as per-world data or a
+temporary directory in tests:
 
 ```java
 LiteConfig.holder(MyModConfig.class)
@@ -62,5 +74,5 @@ LiteConfig.holder(MyModConfig.class)
     .create();
 ```
 
-Providing `baseDir` also means the platform config directory is never queried, which makes holders
-fully usable in plain unit tests without any loader present.
+Providing `baseDir(...)` also lets plain unit tests use holders without asking the loader for the
+platform config directory.

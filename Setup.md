@@ -1,23 +1,22 @@
-Artifacts are published to Maven Central under the group `com.gmalvestiti.minecraft`, with one
-artifact per loader:
+Lite Config is published to Maven Central under `com.gmalvestiti.minecraft`, with one artifact per
+loader:
 
-| Loader   | Artifact              |
-|----------|-----------------------|
-| Fabric   | `liteconfig-fabric`   |
+| Loader | Artifact |
+|---|---|
+| Fabric | `liteconfig-fabric` |
 | NeoForge | `liteconfig-neoforge` |
 
-Maven versions include the Lite Config version and the Minecraft build target:
+Version numbers include both the Lite Config version and the Minecraft target:
 
-| Minecraft        | Lite Config     |
-|------------------|-----------------|
-| `1.21`-`1.21.10` | `1.0.0-1.21`    |
-| `1.21.11`        | `1.0.0-1.21.11` |
-| `26.1`-`latest`  | `1.0.0-26.1`    |
+| Minecraft | Lite Config |
+|---|---|
+| `1.21`-`1.21.10` | `1.0.0-1.21` |
+| `1.21.11` | `1.0.0-1.21.11` |
+| `26.1`-`latest` | `1.0.0-26.1` |
 
-The examples below target the `1.21` build.
+The examples below use the `1.21` build.
 
-<details>
-<summary><b>Fabric</b></summary>
+## Fabric
 
 ```groovy
 repositories {
@@ -29,7 +28,7 @@ dependencies {
 }
 ```
 
-Declare the dependency so the loader refuses to start without it:
+Declare the dependency in `fabric.mod.json` so Fabric refuses to load the mod without Lite Config:
 
 ```json
 {
@@ -38,10 +37,8 @@ Declare the dependency so the loader refuses to start without it:
   }
 }
 ```
-</details>
 
-<details>
-<summary><b>NeoForge</b></summary>
+## NeoForge
 
 ```groovy
 repositories {
@@ -63,4 +60,3 @@ versionRange = "[1.0.0,)"
 ordering = "NONE"
 side = "BOTH"
 ```
-</details>

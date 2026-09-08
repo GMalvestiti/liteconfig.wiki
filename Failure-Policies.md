@@ -1,44 +1,61 @@
-Each operation family has its own config-wide `FailurePolicy`, independent of the others and
-defaulting to `FALLBACK`. Declare them on `@Config` so every holder of that config follows the same
-rules:
+Each operation family has its own config-wide `FailurePolicy`. You declare them on `@Config`, and
+every holder for that config follows the same behavior.
 
 ```java
 @Config(
     name = "mymod",
-    readFailurePolicy = FailurePolicy.FALLBACK,   // corrupt/invalid file → back it up, restore defaults
-    writeFailurePolicy = FailurePolicy.STRICT,    // save failure → throw LiteConfigException
-    updateFailurePolicy = FailurePolicy.FALLBACK  // invalid edit → discard, keep current state
+    readFailurePolicy = FailurePolicy.FALLBACK,
+    writeFailurePolicy = FailurePolicy.STRICT,
+    updateFailurePolicy = FailurePolicy.FALLBACK
 )
 public final class MyModConfig {
 }
 ```
 
-| Policy | On failure |
-|---|---|
-| `FALLBACK` | Logs and degrades gracefully |
-| `STRICT` | Throws `LiteConfigException` |
+| Policy | Behavior |
+|--------|----------|
+| `FALLBACK` | Log the failure and keep running when recovery is defined |
+| `STRICT` | Throw `LiteConfigException` |
 
-**Recoverable failures and configuration errors**
+## What fallback covers
 
-`FALLBACK` handles anticipated runtime failures such as a corrupt file or a rejected value.
-Configuration and API errors still propagate regardless of policy: examples include a `null`
-mutator, an invalid config model, or a validator that throws unexpectedly. This keeps declaration
-problems visible during development while allowing deployed configs to recover from editable data.
+`FALLBACK` is for expected runtime failures such as:
 
-Every `LiteConfigException` carries a `ConfigError` code. Branch on the code rather than on
-message text:
+- A corrupt file on disk.
+- A value that fails validation.
+- An update rejected by restart or constraint rules.
+
+It does not hide programming errors. These still propagate regardless of policy:
+
+- Invalid config declarations.
+- A `null` mutator.
+- A validator or hook that throws unexpectedly.
+
+That keeps deployment failures recoverable without hiding mistakes in the config model or API use.
+
+## Handling exceptions
+
+Every `LiteConfigException` includes a `ConfigError` code:
 
 ```java
 try {
     holder.load();
 } catch (LiteConfigException ex) {
     if (ex.error() == ConfigError.IO_LOAD_FAILURE) {
-        // file is gone or unreadable
+        // file is missing or unreadable
     }
 }
 ```
 
-**Read fallback behavior:** when `FALLBACK` handles a corrupt or invalid file, the bad file is
-renamed to `<filename>.corrupt-<timestamp>` and defaults become the published state. During
-`create()`, those defaults are immediately written in its place. A later `load()` keeps them in
-memory until the next save. The player can recover the original values from the backup.
+Branch on `ex.error()`, not on the message text.
+
+## Read fallback behavior
+
+When `readFailurePolicy = FALLBACK` handles a corrupt or invalid file:
+
+1. Lite Config renames the bad file to `<filename>.corrupt-<timestamp>`.
+2. Defaults become the published state.
+3. During `create()`, those defaults are written back immediately.
+4. During a later `load()`, the defaults stay in memory until the next save.
+
+That gives the player a working config again while preserving the original file for recovery.

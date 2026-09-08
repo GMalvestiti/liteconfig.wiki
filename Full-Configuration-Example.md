@@ -1,3 +1,6 @@
+This example shows one config using comments, custom names, constraints, sync, callbacks, hooks,
+migrations, ignored fields, metadata, and custom codecs.
+
 ```java
 @Config(
     name = "mymodfile",
@@ -24,6 +27,9 @@ public final class MyModConfig implements ConfigExtension {
 
     @Entry(comment = "Rendering backend. Applied after the next restart.", restart = true)
     public Renderer renderer = Renderer.DEFAULT;
+
+    @AllowedValues({"mysql", "sqlite"})
+    public String database = "sqlite";
 
     @Entry(comment = {"Profile used by server rules.", "Must be lowercase, alphanumeric, or underscore."})
     @Pattern("[a-z0-9_]+")
@@ -94,7 +100,6 @@ public final class MyModConfig implements ConfigExtension {
     }
 }
 
-// Custom type
 public record IntRange(int minimum, int maximum) {
     public static final Codec<IntRange> CODEC = RecordCodecBuilder.create(instance ->
         instance.group(
@@ -110,42 +115,9 @@ public record IntRange(int minimum, int maximum) {
             IntRange::new
         );
 }
-
-// Custom config state cloner
-public static final class Cloner implements StateCloner<MyModConfig> {
-    @Override
-    public MyModConfig copy(MyModConfig source) {
-        MyModConfig copy = new MyModConfig();
-        copy.hudScale = source.hudScale;
-        copy.renderer = source.renderer;
-        copy.profileName = source.profileName;
-        copy.spawnRange = source.spawnRange;
-        copy.display = copyDisplay(source.display);
-        copy.runtimeCache = source.runtimeCache == null
-            ? new HashMap<>()
-            : new HashMap<>(source.runtimeCache);
-        return copy;
-    }
-
-    private static Display copyDisplay(Display source) {
-        if (source == null) {
-            return null;
-        }
-        Display copy = new Display();
-        copy.showHints = source.showHints;
-        copy.hiddenHints = source.hiddenHints == null
-            ? null
-            : new ArrayList<>(source.hiddenHints);
-        return copy;
-    }
-}
 ```
 
-Register custom codecs while creating a holder. Registrations use the shared process-wide registry
-and are not bound to that holder or config. The `Codec` controls JSON5/TOML persistence and state
-copying; if it rejects a value, Lite Config falls back to reflective serialization for that use.
-The `StreamCodec` controls synchronization. Lite Config's loader entrypoints handle the packets,
-handshake, batching, and server broadcasts.
+Holder setup:
 
 ```java
 public final class MyMod implements ModInitializer {
@@ -158,42 +130,8 @@ public final class MyMod implements ModInitializer {
         .onUpdate(ConfigSide.BOTH, state -> System.out.println("HUD scale is now " + state.hudScale))
         .onSave(ConfigSide.SERVER, state -> System.out.println("Saved MyMod config"))
         .create();
-
-    @Override
-    public void onInitialize() {
-        // Fast shared read. Treat the returned object as read-only.
-        int currentScale = config.data().hudScale;
-
-        // Stable deep copy owned by this caller.
-        MyModConfig snapshot = config.copy();
-        snapshot.display.hiddenHints.add("crafting");
-
-        // Validated in-memory update.
-        UpdateResult result = config.update(state -> {
-            state.hudScale = 3;
-            state.display.hiddenHints = new ArrayList<>(
-                snapshot.display.hiddenHints
-            );
-        });
-        if (!result.accepted()) {
-            result.violations().forEach(violation ->
-                System.err.println(violation.id() + ": " + violation.message()));
-        }
-
-        // Serialized update and save. Synced values are broadcast by the server after acceptance.
-        config.updateAndSaveAsync(state ->
-            state.spawnRange = new IntRange(2, 24)
-        ).thenAccept(update ->
-            System.out.println("Saved: " + update.accepted()));
-
-        // Structural metadata for screens, commands, or generated help.
-        config.metadata().flatten().forEach(property ->
-            System.out.println(property.path() + " -> " + property.type().getSimpleName()));
-    }
 }
 ```
 
-The first `create()` loads `config/mymod/server.json5`, migrates older revisions in order, validates
-the result, and writes the accepted state back. A file without `configVersion` starts at version 1.
-Only `hud_scale` and `spawnRange` are synchronized because they opt in with `sync = true`; the other
-values remain local. Use `@Config(sync = true)` instead when every persisted leaf is server-owned.
+This setup creates a versioned JSON5 config, enforces declared rules, syncs selected values, and
+keeps runtime-only data out of the file.

@@ -1,23 +1,15 @@
-The builder creates either a mutable or read-only holder. Every holder exposes synchronous methods
-for calling-thread work and asynchronous methods backed by the shared config worker:
-
-| Builder call | Behavior | Best fit |
-|---|---|---|
-| `create()` | Allows synchronous and asynchronous changes | Regular runtime config |
-| `readOnly().create()` | Refuses loads and updates | Config a mod reads but never changes |
-
-Declare the config class. Initialize persisted fields to their defaults and provide a public
-no-argument constructor:
+Start with one plain config class. Give each persisted field a default value and keep a no-argument
+constructor available.
 
 ```java
-@Config(name = "mymod") // format defaults to JSON5
+@Config(name = "mymod") // JSON5 by default
 public final class MyModConfig {
     public boolean showHints = true;
     public int hudScale = 2;
 }
 ```
 
-or for TOML:
+Use TOML by changing the annotation:
 
 ```java
 @Config(name = "mymod", format = ConfigFormat.TOML)
@@ -27,10 +19,7 @@ public final class MyModConfig {
 }
 ```
 
-Create the holder once during mod initialization and keep it for the lifetime of the mod. `create()`
-resolves the file path, validates the model, loads any existing file (or writes the defaults if
-none exists), and validates the loaded state — the holder is ready to read immediately after it
-returns:
+Create one holder during mod initialization and keep it for the life of the mod:
 
 ```java
 public final class MyMod implements ModInitializer {
@@ -41,21 +30,44 @@ public final class MyMod implements ModInitializer {
 }
 ```
 
-Read through `data()`, mutate through `update` / `updateAndSave`:
+`create()` resolves the file path, validates the config model, loads an existing file if present,
+or writes defaults if the file does not exist yet.
+
+Read the current published state with `data()`:
 
 ```java
 if (MyMod.CONFIG.data().showHints) {
     // ...
 }
-
-MyMod.CONFIG.updateAndSave(config -> config.hudScale = 3);
 ```
 
-That writes `config/mymod.json5`:
+Apply runtime changes with `update(...)` or `updateAndSave(...)`:
+
+```java
+MyMod.CONFIG.update(config -> config.hudScale = 3);        // memory only
+MyMod.CONFIG.updateAndSave(config -> config.hudScale = 4); // memory + disk
+```
+
+If a change is invalid, Lite Config rejects it and keeps the current state:
+
+```java
+UpdateResult result = MyMod.CONFIG.update(config -> config.hudScale = 99);
+if (!result.accepted()) {
+    result.violations().forEach(v -> LOGGER.warn("{}: {}", v.id(), v.message()));
+}
+```
+
+The saved JSON5 file looks like this:
 
 ```json5
 {
   "showHints": true,
-  "hudScale": 3
+  "hudScale": 4
 }
 ```
+
+Next pages:
+
+1. [[Field Entries]] to control names, comments, restart rules, sync, and callbacks.
+2. [[Constraints and Metadata]] to declare allowed values and read them back for tools or screens.
+3. [[Reading and Writing]] to use copies, async operations, and updates safely.

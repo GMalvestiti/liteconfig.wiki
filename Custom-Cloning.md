@@ -1,6 +1,5 @@
-Cloning defaults to a JSON round-trip through the config model, which is correct for any model but
-adds overhead proportional to the number of fields. Replace it with a hand-written copy when
-profiling shows `copy()` is on a hot path:
+By default, Lite Config deep-copies state through the config model itself. That works for every
+model, but a hand-written `StateCloner` can be faster for large or frequently copied configs.
 
 ```java
 public final class MyModConfigCloner implements StateCloner<MyModConfig> {
@@ -10,11 +9,13 @@ public final class MyModConfigCloner implements StateCloner<MyModConfig> {
         MyModConfig copy = new MyModConfig();
         copy.hudScale = source.hudScale;
         copy.showHints = source.showHints;
-        copy.hiddenHints = new ArrayList<>(source.hiddenHints);   // deep-copy the list
+        copy.hiddenHints = new ArrayList<>(source.hiddenHints);
         return copy;
     }
 }
 ```
+
+Attach it on the config class:
 
 ```java
 @Config(
@@ -26,13 +27,20 @@ public final class MyModConfig {
 }
 ```
 
-```java
-LiteConfig.holder(MyModConfig.class)
-    .modId("mymod")
-    .create();
-```
+## When to use a custom cloner
 
-A custom `StateCloner` needs a no-argument constructor and must preserve every persisted field in a
-fully independent object. The cloner belongs to the config declaration, so every holder uses the
-same copy behavior regardless of its runtime base directory. Deep-copy mutable children such as
-lists, maps, and nested settings; immutable values may be reused safely.
+Use one when:
+
+- `copy()` is on a hot path.
+- The default copy is correct but more expensive than you need.
+- You want full control over how mutable children are duplicated.
+
+## Rules for a cloner
+
+A custom `StateCloner` must:
+
+- Return a fully independent copy.
+- Preserve every persisted field correctly.
+
+Deep-copy mutable nested state such as lists, maps, and child objects. Immutable values can be
+reused.

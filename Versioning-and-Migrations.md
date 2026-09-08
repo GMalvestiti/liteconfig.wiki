@@ -1,11 +1,9 @@
-When a config class changes shape — a field is renamed, moved into a section, or split in two —
-older files still use the previous keys. Migrations transform those files before binding, preserving
-the values that remain meaningful in the new model.
+Migrations let a config file keep older user values when the Java model changes.
+
+Use them when you rename fields, move values into nested sections, split one field into several
+fields, or add a versioned format you want to upgrade step by step.
 
 ## Declaring a version
-
-Versioning is opt-in. A config that leaves `version` alone behaves exactly as before, and its file
-gains nothing.
 
 ```java
 @Config(name = "mymod", version = 3)
@@ -15,8 +13,7 @@ public final class MyModConfig {
 }
 ```
 
-A versioned file stores its revision under the reserved `configVersion` key, written first so it is
-the first thing a reader sees:
+A versioned file stores its current revision in the reserved `configVersion` key:
 
 ```json5
 {
@@ -26,14 +23,11 @@ the first thing a reader sees:
 }
 ```
 
-The key is reserved: a field that would claim it is rejected with `RESERVED_VERSION_KEY` when the
-holder is built.
+A file with no `configVersion` key is treated as version 1 for compatibility with older configs.
 
-## Declaring the steps
+## Declaring migration steps
 
-One step per version, written as a static method on the config class itself, next to the fields it
-upgrades. Each step moves the file forward by exactly one revision, and Lite Config runs the steps
-it needs in order.
+Write one static method per version step on the config class:
 
 ```java
 @Config(name = "mymod", version = 3)
@@ -53,20 +47,11 @@ public final class MyModConfig {
 }
 ```
 
-A file at version 1 runs both steps; a file at version 2 runs only the second; a file already at
-version 3 runs none. The result is stamped with the declared version and saved.
-
-A file that carries no `configVersion` key is treated as version 1, because that is what it was
-before you started versioning.
-
-When present, `configVersion` must be a positive whole number in the Java `int` range. `null`,
-strings, booleans, objects, arrays, fractions, zero, negatives, and out-of-range numbers are
-malformed config data. Only a completely absent key receives the version 1 compatibility default.
+Lite Config runs only the steps needed to move the file to the declared version, in order.
 
 ## Writing a step
 
-A step receives a `ConfigData` view of the parsed file. It works in dotted paths and plain Java
-types, so a migration never depends on the file format or on the JSON library underneath.
+A migration receives `ConfigData`, which works with dotted paths and plain Java values:
 
 ```java
 @Migration(from = 1)
@@ -77,38 +62,36 @@ static void toVersion2(ConfigData data) {
 }
 ```
 
-A step must be `static`, return `void`, and take a single `ConfigData`. A declaration that breaks
-any of those rules, or a `from` value that two steps claim at once, is reported as
-`INVALID_MIGRATION` when the holder is built.
+A step must be:
 
-The mutating calls return the same view, so a step usually reads as a short list of edits. Reads
-come in two shapes: the `Optional` ones tell you whether the file had a value at all, and the ones
-taking a fallback answer with a plain value, which is what a migration usually wants.
+- `static`.
+- `void`.
+- Declared with one `ConfigData` parameter.
+
+Two methods cannot claim the same `from` version.
+
+## Available `ConfigData` operations
 
 | Method | Purpose |
-| --- | --- |
-| `has(path)` | whether the path is present |
-| `string`, `number`, `bool` | read a value, empty when absent or of another kind |
-| `string(path, fallback)`, `integer`, `decimal`, `bool` | read a value, falling back when the file has nothing usable |
-| `set(path, value)` | write a value, creating the objects along the way |
-| `remove(path)` | delete a value, doing nothing when it is absent |
-| `rename(from, to)` | relocate a value, doing nothing when the source is absent |
+|---|---|
+| `has(path)` | Check whether a value exists |
+| `string`, `number`, `bool` | Read an optional value |
+| `string(path, fallback)`, `integer`, `decimal`, `bool` | Read with a fallback |
+| `set(path, value)` | Write a value and create missing objects |
+| `remove(path)` | Delete a value |
+| `rename(from, to)` | Move a value |
 
-Steps run against the raw file, before it is bound to your class, so a step can freely reference
-fields that no longer exist in Java.
+Migration steps run on the parsed file before Lite Config binds it to the Java class, so they can
+still work with keys that no longer exist in the current model.
 
-## When something goes wrong
+## Failure cases
 
 | Situation | Error |
-| --- | --- |
-| The file's version is above the declared one | `CONFIG_VERSION_TOO_NEW` |
-| No step is registered for a version the file has to cross | `MISSING_CONFIG_MIGRATION` |
-| A step throws | `MIGRATION_FAILED` |
-| A step is malformed, or two steps claim the same version | `INVALID_MIGRATION` |
+|---|---|
+| File version is newer than the declared version | `CONFIG_VERSION_TOO_NEW` |
+| A required step is missing | `MISSING_CONFIG_MIGRATION` |
+| A migration method throws | `MIGRATION_FAILED` |
+| A migration declaration is malformed | `INVALID_MIGRATION` |
 
-`CONFIG_VERSION_TOO_NEW` means a player downgraded the mod, which is a runtime situation and follows
-the read failure policy: `FALLBACK` moves the newer file to a `.corrupt-...` backup before saving
-defaults, preserving all original data; `STRICT` throws and leaves the file in place. The other
-three are mistakes in the mod itself and always propagate, whatever the policy. Every exception
-thrown by a migration, including a `LiteConfigException`, is reported as `MIGRATION_FAILED` with
-its root cause preserved.
+`CONFIG_VERSION_TOO_NEW` is a runtime situation, usually caused by downgrade, so it follows the read
+failure policy. The other cases are declaration or implementation errors and always propagate.
