@@ -19,6 +19,12 @@ public final class MyModConfig {
     @Length(min = 1, max = 4)
     public List<String> enabledFeatures = new ArrayList<>(List.of("hud"));
 
+    @NotNull
+    public Path exportPath = Path.of("exports");
+
+    @NotBlank
+    public String displayName = "Player";
+
     public RenderMode mode = RenderMode.BALANCED;
 }
 ```
@@ -35,6 +41,11 @@ inclusive.
 **`@AllowedValues({...})`** limits a string field to a fixed set of accepted values. Matching is
 case-insensitive, so `"MySQL"` still matches `{"mysql", "sqlite"}`.
 
+**`@NotNull`** requires any reference field to have a value.
+
+**`@NotBlank`** requires a `String` field to be non-null and contain at least one non-whitespace
+character.
+
 Enum fields already have a fixed set of values, so they do not need an extra annotation. Their
 constants still appear in metadata as allowed values.
 
@@ -46,6 +57,8 @@ A constraint must fit the field type:
 - `@Pattern` for `String`.
 - `@Length` for strings, collections, maps, and arrays.
 - `@AllowedValues` for `String`.
+- `@NotNull` for reference fields.
+- `@NotBlank` for `String`.
 
 Invalid declarations are config-model errors, not runtime data errors. Lite Config reports them as
 `INVALID_CONSTRAINT` when the holder is built. That includes:
@@ -83,6 +96,8 @@ Violation ids follow the rule name and the persisted field path:
 - `length.enabledFeatures`
 - `value.database`
 - `value.mode`
+- `notnull.exportPath`
+- `notblank.displayName`
 
 Nested fields use their full persisted path, such as `range.section.max_depth`.
 
