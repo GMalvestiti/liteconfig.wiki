@@ -14,6 +14,6 @@
 * [[Custom Cloning]]
 * [[Versioning and Migrations]]
 #### Config Holder
-* [[Holder Implementation]]
+* [[Holder Lifecycle]]
 * [[Reading and Writing]]
-* [[Lifecycle Listeners]]
+* [[Lifecycle Events]]

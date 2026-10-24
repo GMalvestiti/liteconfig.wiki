@@ -36,33 +36,47 @@ The file format decides how comments are rendered:
 - JSON5 uses `//` for one line or `/* ... */` for multiple lines.
 - TOML uses one `#` line per comment line.
 
-**`restart`** marks a field that only takes effect after restart. A runtime update that changes such
-a field is rejected as a unit:
+**`restart`** marks a value that should wait for its owner to restart before taking effect.
+For local CLIENT, WORLD, and SERVER settings, an accepted change appears in `pending()` while the
+active value stays unchanged. This includes WORLD settings: the pending value belongs to that
+world and takes effect when that world loads again. CLIENT and SERVER values take effect at the
+next game startup. Save the change with `save()` or `updateAndSave()` to keep it; `update()` only
+changes memory.
 
 ```java
 UpdateResult result = holder.update(config -> config.worldPreset = "flat");
-result.accepted();                       // false
-result.violations().getFirst().id();    // "restart.worldPreset"
+result.accepted(); // true when the candidate passes validation
+holder.pending();  // contains the requested restart value
 ```
 
-The restart check follows nested config objects, but it does not descend into collections or maps.
+The `RestartSyncPolicy` controls how clients handle restart-only values received through SERVER
+sync; it does not change local update behavior. Nested config fields are checked too; values inside
+collections and maps are not. For remote sync and ownership-specific timing, see [[Synchronization]].
 
 **`translationKey`** stores the label key for config screens and other integrations. Lite Config
 exposes the key through metadata and leaves resolution to your translation system.
 
-**`sync`** sends that field from the server to connected clients. Use it for server-owned values
-that clients need to read. Marking a nested object syncs its persisted leaves. See
-[[Synchronization]].
+**`sync`** selects server-to-client synchronization for SERVER or WORLD fields:
 
-**`callback`** names a method on the declaring object that runs after Lite Config publishes a real
+| Mode | Behavior |
+|---|---|
+| `SyncMode.INHERIT` (default) | Follow the parent section or config-wide sync; adding a comment or listener does not change it |
+| `SyncMode.ENABLED` | Sync the field or nested section, except disabled descendants |
+| `SyncMode.DISABLED` | Keep the field and its entire subtree local, overriding even explicitly enabled descendants |
+
+Config-level `@Config.sync` defaults to `SyncMode.DISABLED` and accepts `ENABLED` or `DISABLED`.
+An enabled root lets fields opt out; a disabled root lets fields opt in. CLIENT configs never
+synchronize.
+
+**`listener`** names a method on the declaring object that runs after Lite Config publishes a real
 change:
 
 ```java
-@Entry(callback = "applyHudScale")
+@Entry(listener = "applyHudScale")
 public int hudScale = 2;
 
 private void applyHudScale(Integer oldValue, Integer newValue, boolean fromSync) {
-    hudRenderer.setScale(newValue);
+    LOGGER.info("HUD scale: {} -> {} (from sync: {})", oldValue, newValue, fromSync);
 }
 ```
 
@@ -73,12 +87,15 @@ void method(BoxedFieldType oldValue, BoxedFieldType newValue, boolean fromSync)
 ```
 
 Primitive fields use boxed types such as `Integer`. Inherited and private methods work. Lite Config
-checks the callback while building the holder and reports
-`INVALID_ENTRY_ON_SET_CALLBACK` for a bad declaration.
+checks the listener while building the holder and reports
+`INVALID_ENTRY_LISTENER` for a bad declaration.
 
-Callbacks run only after an accepted change that actually changed the value. They do not run for a
-rejected update or a no-op update. The new state is already published when the callback runs, so use
-callbacks for side effects such as refreshing cached UI or reconfiguring a renderer.
+Field listeners run synchronously on the initiating thread, only after an accepted change that
+actually changed the value. They do not run for a rejected update or a no-op update. The new state
+is already published when the listener runs. If a listener needs game-thread code, explicitly use
+native `client.execute(...)` or `server.execute(...)`.
+
+For operation-level notifications taking `Consumer<T>`, see [[Lifecycle Events]].
 
 ## Ignoring a field
 
@@ -120,4 +137,4 @@ public final class MyModConfig {
 
 Use a `static` nested class with a no-argument constructor. A class annotated with `@Config` is a
 file root and cannot also be nested inside another `@Config` root. Arrays, enums, lists, sets,
-maps, and values with registered codecs are stored as leaf values instead of nested sections.
+maps, and values with registered codecs are stored directly instead of as nested sections.

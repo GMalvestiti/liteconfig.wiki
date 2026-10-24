@@ -39,7 +39,25 @@ inclusive.
 **`@Length(min, max)`** limits the size of a string, collection, map, or array.
 
 **`@AllowedValues({...})`** limits a string field to a fixed set of accepted values. Matching is
-case-insensitive, so `"MySQL"` still matches `{"mysql", "sqlite"}`.
+case-insensitive, so `"MySQL"` still matches `{"mysql", "sqlite"}`. Its `normalize` option controls
+the accepted value's stored case:
+
+| `EntryNormalization` | Result |
+|---|---|
+| `LOWER_CASE` (default) | `"MySQL"` becomes `"mysql"` |
+| `UPPER_CASE` | `"safe"` becomes `"SAFE"` |
+| `NONE` | Input case is preserved; membership stays case-insensitive |
+
+```java
+import com.gmalvestiti.minecraft.liteconfig.api.EntryNormalization;
+
+@AllowedValues(value = {"fast", "safe"}, normalize = EntryNormalization.UPPER_CASE)
+public String mode = "safe"; // published as "SAFE"
+```
+
+The `trim` option defaults to `true`: declared choices and accepted values are trimmed with
+`String.trim()` before case normalization. Set `trim = false` when surrounding whitespace is
+meaningful. `NONE` preserves case but still trims unless explicitly disabled.
 
 **`@NotNull`** requires any reference field to have a value.
 
@@ -68,7 +86,7 @@ Invalid declarations are config-model errors, not runtime data errors. Lite Conf
 - `min` greater than `max`.
 - A blank or invalid regular expression.
 - `@AllowedValues({})`.
-- Duplicate `@AllowedValues` entries that differ only by case.
+- Duplicate `@AllowedValues` entries after trimming and normalization, compared ignoring case.
 
 ## What enforcement looks like
 
@@ -101,8 +119,14 @@ Violation ids follow the rule name and the persisted field path:
 
 Nested fields use their full persisted path, such as `range.section.max_depth`.
 
-Constraints run before `validate(...)`, so custom validation hooks only see values that already pass
-the declared rules.
+All declared constraints run before `validate(...)`. If any fail, Lite Config reports those
+violations and skips the custom validator. Otherwise, `validate(...)` runs on the candidate
+with those constraints satisfied, so it can focus on cross-field and domain-specific rules.
+For example, an `@NotNull` field is non-null when the validator runs. Unannotated nullable fields
+still need null checks. Custom violations are reported only after all declared constraints pass.
+
+Validation checks the complete proposed config, so custom rules can cover relationships between
+fields, such as `minimum <= maximum`.
 
 ## File comments
 

@@ -21,9 +21,9 @@ public final class MyModConfig {
 
 `FALLBACK` is for expected runtime failures such as:
 
-- A corrupt file on disk.
-- A value that fails validation.
-- An update rejected by restart or constraint rules.
+- A corrupt file or a candidate that fails validation.
+- A change refused because the config is inactive or controlled by a server.
+- A load/update refused by a registration declared with `@Config(readOnly = true, name = "...")`.
 
 It does not hide programming errors. These still propagate regardless of policy:
 
@@ -55,7 +55,11 @@ When `readFailurePolicy = FALLBACK` handles a corrupt or invalid file:
 
 1. Lite Config renames the bad file to `<filename>.corrupt-<timestamp>`.
 2. Defaults become the published state.
-3. During `create()`, those defaults are written back immediately.
+3. During active local `create()`, those defaults are written back immediately.
 4. During a later `load()`, the defaults stay in memory until the next save.
 
 That gives the player a working config again while preserving the original file for recovery.
+An unbound WORLD holder uses defaults until a world opens. Invalid server settings are not treated
+as a bad local file; sync fails with `SYNC_FAILED`.
+
+Restart-sync behavior is separate from failure policies; see [[Synchronization]].

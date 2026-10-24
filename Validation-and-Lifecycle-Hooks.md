@@ -30,8 +30,18 @@ public final class MyModConfig implements ConfigExtension {
 ## Hook order
 
 - `afterLoad()` runs after deserialization and before validation.
-- `validate(...)` runs during holder creation, after each load, and before each update is published.
-- `beforeSave()` runs on a private copy immediately before serialization.
+- `validate(...)` runs during holder creation, after each load, and before each update is published,
+  but only after all declared constraints pass.
+- `beforeSave()` runs on a private copy immediately before the file is written.
+
+`@AllowedValues` normalization runs after `afterLoad()` and before declared constraints and
+`validate(...)`. Updates normalize before restart comparisons as well. A `beforeSave()` copy is
+normalized after that hook, before the file is written; saving never changes the current config.
+
+These are model lifecycle hooks, not operation events; their names remain `afterLoad`, `beforeSave`,
+and `validate`. They run synchronously on the initiating thread. They can run before Minecraft,
+worlds, connections, or executors exist, so normalization and validation must remain
+game-state-independent.
 
 ## When to use hooks
 
@@ -44,8 +54,7 @@ Examples:
 - Sort a list before saving in `beforeSave()`.
 
 For simple bounds and fixed sets, prefer annotations such as `@Range`, `@Pattern`, `@Length`, and
-`@AllowedValues`. Those run before `validate(...)` and already appear in metadata. See
-[[Constraints and Metadata]].
+`@AllowedValues`; see [[Constraints and Metadata]] for their behavior and metadata.
 
 ## Validation failures
 
@@ -60,13 +69,6 @@ if (!result.accepted()) {
 
 With `STRICT`, the same violations are available from `LiteConfigException.violations()`.
 
-## Invalid values on load
-
-If the file on disk loads successfully but fails validation, behavior follows
-`@Config.readFailurePolicy`:
-
-- `FALLBACK` backs up the file and restores defaults.
-- `STRICT` throws.
-
-These hooks belong to the config model itself. If you want to react after a holder finishes a load,
-update, or save, use [[Lifecycle Listeners]] instead.
+Load-time validation failures follow `@Config.readFailurePolicy`; see [[Failure Policies]].
+These hooks belong to the config model itself. To react after a holder finishes loading, updating,
+or saving, use [[Lifecycle Events]] instead.

@@ -41,6 +41,8 @@ A custom `StateCloner` must:
 
 - Return a fully independent copy.
 - Preserve every persisted field correctly.
+- Support concurrent copies of the config from any caller thread.
+- Work before Minecraft instances, worlds, connections, or executors exist.
 
 Deep-copy mutable nested state such as lists, maps, and child objects. Immutable values can be
 reused.

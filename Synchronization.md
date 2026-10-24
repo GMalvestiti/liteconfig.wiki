@@ -1,65 +1,125 @@
-Synchronization sends selected config values from server to client.
+Synchronization sends selected SERVER or WORLD config values from server to client. It is opt-in
+and independent of ownership. CLIENT configs are local preferences and never synchronize.
+
+Ownership is not the side that reads a value. A setting used by rendering or other client code can
+still be server-owned: declare it as SERVER (or WORLD for per-world rules) in common code and mark
+it for sync. The same holder then exposes the server's value on clients. Reserve CLIENT for
+preferences that servers must not override.
 
 ```java
-@Config(name = "rules", sync = true)
+@Config(name = "rules", sync = SyncMode.ENABLED)
 public final class RulesConfig {
     public int maxTeamSize = 4;
     public boolean friendlyFire = false;
 }
 ```
 
-With `sync = true` on the config, every persisted leaf in that config becomes server-owned.
+With `sync = SyncMode.ENABLED` on the config, every persisted value is synchronized unless explicitly excluded.
+The ownership type still defaults to SERVER; use `type = ConfigType.WORLD` for per-world rules.
 
 ## Choosing what to sync
 
-Use config-level sync when the full file belongs to the server. For mixed configs, sync only the
+Use config-level sync when every persisted value needs a server override. For mixed configs, sync only the
 fields clients need:
 
 ```java
 @Config(name = "rules")
 public final class RulesConfig {
-    @Entry(sync = true)
+    @Entry(sync = SyncMode.ENABLED)
     public int maxTeamSize = 4;
 
     public String localLogPath = "logs/audit";
 }
 ```
 
-Nested objects follow the same rule:
+Nested objects follow the same rule: enable sync on a config or object to include its fields,
+or enable it on one field to sync only that value.
 
-- Syncing a config syncs all persisted leaves under it.
-- Syncing a nested object syncs its persisted leaves.
-- Syncing one leaf syncs only that leaf.
+`@Entry.sync` takes a `SyncMode`: `INHERIT` (the default), `ENABLED`, or `DISABLED`.
+Config-level `@Config.sync` defaults to `DISABLED` and accepts `ENABLED` or `DISABLED`. A disabled
+config can still sync individual fields. Fields inherit their parent setting unless you choose
+`ENABLED` or `DISABLED`; comments and listeners do not affect sync.
+
+Use `@Entry(sync = SyncMode.DISABLED)` to opt out of inherited synchronization:
+
+```java
+@Config(name = "rules", sync = SyncMode.ENABLED)
+public final class RulesConfig {
+    public int maxTeamSize = 4;
+
+    @Entry(sync = SyncMode.DISABLED)
+    public String localLogPath = "logs/audit";
+}
+```
+
+Disabling sync on an object excludes all its nested fields, even if one of them says `ENABLED`.
+Excluded values still save and validate normally; each client keeps its own value. Use
+`SyncMode.INHERIT` to follow the parent setting.
 
 You can inspect synced properties through `holder.metadata().synced()`.
 
 ## Join flow and updates
 
-Sync is one-way and server-authoritative.
+Sync is one-way: the server chooses the values clients use for enabled settings.
 
-When a client joins:
+When a client joins, it receives the selected settings for each enabled config. LiteConfig checks
+them before applying them. While connected, server-controlled settings cannot be changed locally.
+Other values keep their local settings, and server settings never replace the client's config file.
 
-1. The server sends a cached hash for each synced config it has loaded.
-2. The client requests only the configs whose hash does not match.
-3. The server replies with its current synced values.
-4. The client applies those values and writes them to disk on the config worker.
+Listeners and holder events run after synced values are applied.
 
-Later accepted server loads and updates are broadcast again. If the synced content did not change,
-Lite Config skips the packet.
-
-Values that are not synced stay local on the client.
+When the server changes an enabled setting, it sends the updated synced settings for that config.
+Fields you excluded from sync remain local to each client.
 
 ## Restart-only synced values
 
-If a synced field is marked `restart = true` and the server changes it, Lite Config writes the new
-value to the client file but keeps the old in-memory value. The client is then disconnected with a
-restart message. After restart, the file loads the server value and the hashes match.
+For SERVER, if a synced field marked `restart = true` changes, its previous value stays active
+until the game restarts. Other synced changes take effect immediately.
+
+WORLD uses the settings sent when the player joins. Later restart-only changes wait until the player
+joins that world again. A local world loads its own saved settings whenever it opens. No WORLD
+settings are shared between worlds.
+
+When synced restart settings are waiting to take effect, `holder.pending()` exposes the requested
+values. See [[Reading and Writing]] for how the pending snapshot relates to `data()` and `copy()`.
+
+`@Config.restartSyncPolicy` chooses what happens next:
+
+| Policy | Behavior |
+|---|---|
+| `RestartSyncPolicy.DEFER` (default) | Keep playing with the current restart values; show the requested values through `pending()` |
+| `RestartSyncPolicy.DISCONNECT` | Disconnect when restart settings change; SERVER needs a game restart, WORLD needs a reconnect |
+
+```java
+@Config(name = "rules", sync = SyncMode.ENABLED, restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
+public final class Rules {
+    @Entry(restart = true)
+    public boolean customMovement = true;
+}
+```
+
+The disconnect policy triggers only when restart settings actually differ. If several configs
+change together, the new settings are applied before disconnecting. Invalid settings fail with
+`SYNC_FAILED`.
+
+## Disconnect and restart persistence
+
+Disconnect restores local settings. SERVER restart selections stay pending and are saved to the
+client's normal config file for the next game startup; disconnect neither activates nor erases
+them. Other synced SERVER values do not overwrite local files. WORLD restart selections are not
+saved to a shared startup file: a local world loads its own file, and a remote world sends its
+current settings when you join. Remote pending selections are cleared on disconnect. Received
+settings are validated before use.
+
+### Integrated servers and LAN
+
+An integrated host uses its own settings locally. Other players joining over LAN receive the same
+settings and restart behavior as players joining a dedicated server.
 
 ## Custom synced types
 
-Built-in synced leaf types include primitive values, strings, characters, enums, `List<T>`,
-`Set<T>`, and `Map<K, V>`. A custom leaf type needs a registered stream codec before a synced holder
-using that type is created.
+Primitive values, strings, enums, typed arrays, and common collections can be synced directly.
+Common date/time and numeric classes such as `UUID`, `BigDecimal`, and `Duration` are supported too.
 
 Use Minecraft codecs when you already have them:
 
@@ -83,23 +143,11 @@ LiteConfig.codecs()
     .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC);
 ```
 
-`Codec<T>` is used for file persistence and deep copying. `StreamCodec<ByteBuf, T>` is used for
-network sync.
-
-## Packet behavior
-
-Lite Config batches synced entries by count.
-
-| Limit | Maximum |
-|---|---|
-| Entries per packet | 64 |
-
-Large responses are split into ordered chunks. Restart handling for one response finishes after the
-last chunk is applied.
+Register a `Codec<T>` to save a custom type to a file and a `StreamCodec<ByteBuf, T>` to sync it.
 
 ## Compatibility
 
-Each synced payload includes a schema fingerprint based on synced paths, order, and wire types.
-Clients request the server value again when that shape differs.
+The client and server must use compatible config definitions. LiteConfig rejects incompatible
+settings instead of applying them.
 
 Clients that do not support the optional payload are simply not sent it and can still connect.

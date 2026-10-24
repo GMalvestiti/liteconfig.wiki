@@ -49,6 +49,10 @@ public final class MyModConfig {
 
 Lite Config runs only the steps needed to move the file to the declared version, in order.
 
+Migrations run synchronously during local loading and must work before Minecraft instances,
+worlds, connections, or executors exist. WORLD loading and migration occur automatically when a
+world binds, using only that world's authoritative file; unbound creation exposes defaults.
+
 ## Writing a step
 
 A migration receives `ConfigData`, which works with dotted paths and plain Java values:
