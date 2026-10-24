@@ -64,7 +64,8 @@ Sync is one-way: the server chooses the values clients use for enabled settings.
 
 When a client joins, it receives the selected settings for each enabled config. LiteConfig checks
 them before applying them. While connected, server-controlled settings cannot be changed locally.
-Other values keep their local settings, and server settings never replace the client's config file.
+Other values keep their local settings. Ordinary synced values do not overwrite the client's config
+file; SERVER restart-only selections are saved for the next game startup.
 
 Listeners and holder events run after synced values are applied.
 
@@ -83,12 +84,12 @@ settings are shared between worlds.
 When synced restart settings are waiting to take effect, `holder.pending()` exposes the requested
 values. See [[Reading and Writing]] for how the pending snapshot relates to `data()` and `copy()`.
 
-`@Config.restartSyncPolicy` chooses what happens next:
+`@Config.restartSyncPolicy` only chooses what happens during join sync:
 
 | Policy | Behavior |
 |---|---|
-| `RestartSyncPolicy.DEFER` (default) | Keep playing with the current restart values; show the requested values through `pending()` |
-| `RestartSyncPolicy.DISCONNECT` | Disconnect when restart settings change; SERVER needs a game restart, WORLD needs a reconnect |
+| `RestartSyncPolicy.DEFER` (default) | Allow joining with the current restart values; expose the requested values through `pending()` |
+| `RestartSyncPolicy.DISCONNECT` | Save differing SERVER restart-only values, then disconnect with a message to restart the game and apply them |
 
 ```java
 @Config(name = "rules", sync = SyncMode.ENABLED, restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
@@ -98,9 +99,11 @@ public final class Rules {
 }
 ```
 
-The disconnect policy triggers only when restart settings actually differ. If several configs
-change together, the new settings are applied before disconnecting. Invalid settings fail with
-`SYNC_FAILED`.
+Join policy also applies when settings come from a local sync cache. Local edits and explicit loads,
+plus live updates or manifest refreshes, leave restart-only differences pending without disconnecting
+ players. An actual sync failure can still disconnect with `SYNC_FAILED`.
+
+Only active server values are synchronized; pending restart-only edits are not broadcast.
 
 ## Disconnect and restart persistence
 
@@ -108,7 +111,7 @@ Disconnect restores local settings. SERVER restart selections stay pending and a
 client's normal config file for the next game startup; disconnect neither activates nor erases
 them. Other synced SERVER values do not overwrite local files. WORLD restart selections are not
 saved to a shared startup file: a local world loads its own file, and a remote world sends its
-current settings when you join. Remote pending selections are cleared on disconnect. Received
+current settings when you join. Remote WORLD pending selections are cleared on disconnect. Received
 settings are validated before use.
 
 ### Integrated servers and LAN
@@ -147,7 +150,6 @@ Register a `Codec<T>` to save a custom type to a file and a `StreamCodec<ByteBuf
 
 ## Compatibility
 
-The client and server must use compatible config definitions. LiteConfig rejects incompatible
-settings instead of applying them.
+The client and server must use compatible config definitions. Incompatible settings are rejected instead of applied.
 
 Clients that do not support the optional payload are simply not sent it and can still connect.

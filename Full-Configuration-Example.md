@@ -1,5 +1,3 @@
-## Full Configuration Example
-
 ```java
 @Config(
     name = "mymodfile",

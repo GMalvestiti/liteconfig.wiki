@@ -49,9 +49,9 @@ result.accepted(); // true when the candidate passes validation
 holder.pending();  // contains the requested restart value
 ```
 
-The `RestartSyncPolicy` controls how clients handle restart-only values received through SERVER
-sync; it does not change local update behavior. Nested config fields are checked too; values inside
-collections and maps are not. For remote sync and ownership-specific timing, see [[Synchronization]].
+For remote join behavior and `RestartSyncPolicy`, see [[Synchronization]].
+
+Nested config fields are checked too; values inside collections and maps are not.
 
 **`translationKey`** stores the label key for config screens and other integrations. Lite Config
 exposes the key through metadata and leaves resolution to your translation system.
