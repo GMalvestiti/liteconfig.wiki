@@ -1,5 +1,8 @@
-By default, Lite Config deep-copies state through the config model itself. That works for every
-model, but a hand-written `StateCloner` can be faster for large or frequently copied configs.
+By default, Lite Config copies state field by field, sharing immutable values and rebuilding lists,
+maps, arrays and nested objects. `@Ignore` fields keep their value by reference. Types with a custom
+codec are copied through their JSON form.
+That works for every model, but a hand-written `StateCloner` can still be faster for very large or
+frequently copied configs.
 
 ```java
 public final class MyModConfigCloner implements StateCloner<MyModConfig> {
