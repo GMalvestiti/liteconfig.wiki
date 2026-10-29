@@ -44,12 +44,13 @@ TOML is useful when your users already expect a TOML-style config file.
 
 ## Null handling
 
-TOML has no `null` literal. If a field is `null`, Lite Config omits it from the TOML file, and the
-next load falls back to the field's declared default.
+TOML has no `null` literal. Saving a config that contains a `null` field or a `null` array element
+fails with a save error instead of silently dropping the value, so the existing file is left
+unchanged.
 
 JSON5 can persist `null` directly.
 
-If `null` is a meaningful long-term value in your config model, JSON5 is usually the safer choice.
+If `null` is a meaningful value in your config model, use JSON5.
 
 ## Built-in Java values
 
@@ -57,7 +58,8 @@ Primitives, wrappers, enums, typed arrays (including primitive and multidimensio
 sets, and maps can be persisted and deep-copied. `UUID`, `BigInteger`, `BigDecimal`, `Duration`,
 `Instant`, `LocalDate`, `LocalTime`, and `LocalDateTime` use lossless, locale-independent strings in
 both formats. Big integer/decimal fields also accept numeric input for compatibility, but saves use
-strings to avoid TOML and JSON number precision limits.
+strings to avoid TOML and JSON number precision limits. TOML integers must fit in a 64-bit `long`;
+larger values fail to save instead of being truncated.
 
 Nested user-defined objects remain ordinary sections. Arbitrary Java-library objects and
 `Optional` are not automatically serialized through their internal fields; register a codec for
