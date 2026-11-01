@@ -4,8 +4,8 @@ Repeated calls to `create()` for the same config and owner return the same holde
 subscriptions made through one reference are visible through every other reference.
 
 ```java
-ConfigHolder<MyModConfig> hud = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
-ConfigHolder<MyModConfig> commands = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
+ConfigHolder<MyModConfig> hud = LiteConfig.holder(MyModConfig.class).identifier("mymod").create();
+ConfigHolder<MyModConfig> commands = LiteConfig.holder(MyModConfig.class).identifier("mymod").create();
 
 assert hud == commands; // aliases of the same holder
 hud.updateAndSave(config -> config.hudScale = 3);
@@ -24,7 +24,7 @@ public final class MyModConfig {
     public static final ConfigHolder<MyModConfig> HOLDER;
 
     static {
-        HOLDER = LiteConfig.holder(MyModConfig.class).modId("mymod").create();
+        HOLDER = LiteConfig.holder(MyModConfig.class).identifier("mymod").create();
     }
 
     public boolean showHints = true;

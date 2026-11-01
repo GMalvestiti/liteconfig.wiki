@@ -1,9 +1,8 @@
 ```java
 @Config(
     name = "mymodfile",
-    path = "mymoddir1/mymoddir2",
+    path = "mymod/mymoddir1/mymoddir2",
     type = ConfigType.SERVER,
-    modIdDirectory = true,
     readOnly = false,
     format = ConfigFormat.JSON,
     comment = "MyMod settings.",
@@ -33,8 +32,18 @@ public final class MyModConfig implements ConfigExtension {
     )
     public Renderer renderer = Renderer.DEFAULT;
 
-    @AllowedValues({"mysql", "sqlite"})
+    @AllowedValues(
+        value = {"mysql", "sqlite"},
+        normalize = EntryNormalization.NONE,
+        trim = true
+    )
     public String database = "sqlite";
+
+    @AllowedValues(value = {"fast", "safe"}, normalize = EntryNormalization.UPPER_CASE)
+    public String mode = "SAFE";
+
+    @AllowedValues(value = {"Custom", "Default"}, normalize = EntryNormalization.NONE, trim = false)
+    public String label = "Custom";
 
     @NotBlank
     @Length(max = 16)
@@ -164,7 +173,7 @@ public final class MyMod implements ModInitializer {
     public static ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class, codecs -> codecs
             .registerCodec(IntRange.class, IntRange.CODEC)
             .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
-        .modId("mymod")
+        .identifier("mymod")
         .onUpdate(state -> System.out.println("HUD scale is now " + state.hudScale))
         .onSave(state -> System.out.println("Saved MyMod config"))
         .create();

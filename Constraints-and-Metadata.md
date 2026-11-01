@@ -59,6 +59,14 @@ The `trim` option defaults to `true`: declared choices and accepted values are t
 `String.trim()` before case normalization. Set `trim = false` when surrounding whitespace is
 meaningful. `NONE` preserves case but still trims unless explicitly disabled.
 
+```java
+@AllowedValues({"mysql", "sqlite"})
+public String database = " MySQL "; // published as "mysql"
+
+@AllowedValues(value = {"Custom", "Default"}, normalize = EntryNormalization.NONE, trim = false)
+public String label = "Custom"; // case and surrounding whitespace are kept exactly
+```
+
 **`@NotNull`** requires any reference field to have a value.
 
 **`@NotBlank`** requires a `String` field to be non-null and contain at least one non-whitespace

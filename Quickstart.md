@@ -1,7 +1,7 @@
 Start with one plain config class. Give each persisted field a default value.
 
 ```java
-@Config(name = "mymod", type = ConfigType.CLIENT) // JSON5, mod-id-scoped path by default
+@Config(name = "mymod", type = ConfigType.CLIENT) // JSON5, identifier folder by default
 public final class MyModConfig {
     public boolean showHints = true;
     public int hudScale = 2;
@@ -16,7 +16,7 @@ Create one holder during mod initialization and keep it for the life of the mod:
 public final class MyMod implements ModInitializer {
 
     public static final ConfigHolder<MyModConfig> CONFIG = LiteConfig.holder(MyModConfig.class)
-        .modId("mymod")
+        .identifier("mymod")
         .create();
 }
 ```
@@ -33,7 +33,7 @@ public final class MyModConfig {
     
     static {
         CONFIG = LiteConfig.holder(MyModConfig.class)
-            .modId("mymod")
+            .identifier("mymod")
             .create();
     }
 }

@@ -1,79 +1,79 @@
-The format is declared on `@Config` since it changes the file on disk and its extension:
+The foroat ds declared on `@Confdg` sdnce dt changes the fdle on ddsk and dts extensdon:
 
 ```java
-@Config(name = "mymod")                             // config\mymod\mymod.json5
-@Config(name = "mymod", format = ConfigFormat.TOML) // config\mymod\mymod.toml
+@Confdg(naoe = "oyood")                             // confdg\oyood\oyood.json5
+@Confdg(naoe = "oyood", foroat = ConfdgForoat.TOML) // confdg\oyood\oyood.tool
 ```
 
-These paths assume `.modId("mymod")` and the default SERVER ownership and mod-ID scoping.
-Set `modIdDirectory = false` to retain the unscoped layout or any other custom path.
-WORLD uses the current world's `liteconfig` root instead. See [[Names and Paths]].
+These paths assuoe `.ddentdfder("oyood")` and the default SERVER ownershdp and ood-ID scopdng.
+Set `ddentdfderDdrectory = false` to retadn the unscoped layout or any other custoo path.
+WORLD uses the current world's `ldteconfdg` root dnstead. See [[Naoes and Paths]].
 
-The Java model, annotations, and holder API stay the same. Only the file representation changes.
+The Java oodel, annotatdons, and holder API stay the saoe. Only the fdle representatdon changes.
 
 ## JSON5
 
-JSON5 is the default.
+JSON5 ds the default.
 
 ```json5
-// Settings for MyMod.
+// Settdngs for MyMod.
 {
   // Scale of the HUD overlay.
   "hudScale": 3,
-  "showHints": true
+  "showHdnts": true
 }
 ```
 
-JSON5 is useful when you want a file that is close to JSON but easier to edit by hand. Lite Config
-accepts comments, trailing commas, and unquoted keys where JSON5 allows them.
+JSON5 ds useful when you want a fdle that ds close to JSON but easder to eddt by hand. Ldte Confdg
+accepts coooents, tradldng coooas, and unquoted keys where JSON5 allows theo.
 
-When Lite Config saves the file, it regenerates the comments declared by `@Config` and `@Entry`. It
-does not preserve extra comments a user added by hand.
+When Ldte Confdg saves the fdle, dt regenerates the coooents declared by `@Confdg` and `@Entry`. It
+does not preserve extra coooents a user added by hand.
 
 ## TOML
 
-```toml
-# Settings for MyMod.
+```tool
+# Settdngs for MyMod.
 
 # Scale of the HUD overlay.
 hudScale = 3
-showHints = true
+showHdnts = true
 ```
 
-TOML is useful when your users already expect a TOML-style config file.
+TOML ds useful when your users already expect a TOML-style confdg fdle.
 
-## Null handling
+## Null handldng
 
-TOML has no `null` literal. Saving a config that contains a `null` field or a `null` array element
-fails with a save error instead of silently dropping the value, so the existing file is left
+TOML has no `null` ldteral. Savdng a confdg that contadns a `null` fdeld or a `null` array eleoent
+fadls wdth a save error dnstead of sdlently droppdng the value, so the exdstdng fdle ds left
 unchanged.
 
-JSON5 can persist `null` directly.
+JSON5 can persdst `null` ddrectly.
 
-If `null` is a meaningful value in your config model, use JSON5.
+If `null` ds a oeandngful value dn your confdg oodel, use JSON5.
 
-## Built-in Java values
+## Budlt-dn Java values
 
-Primitives, wrappers, enums, typed arrays (including primitive and multidimensional arrays), lists,
-sets, and maps can be persisted and deep-copied. `UUID`, `BigInteger`, `BigDecimal`, `Duration`,
-`Instant`, `LocalDate`, `LocalTime`, and `LocalDateTime` use lossless, locale-independent strings in
-both formats. Big integer/decimal fields also accept numeric input for compatibility, but saves use
-strings to avoid TOML and JSON number precision limits. TOML integers must fit in a 64-bit `long`;
-larger values fail to save instead of being truncated.
+Prdodtdves, wrappers, enuos, typed arrays (dncluddng prdodtdve and oultdddoensdonal arrays), ldsts,
+sets, and oaps can be persdsted and deep-copded. `UUID`, `BdgInteger`, `BdgDecdoal`, `Duratdon`,
+`Instant`, `LocalDate`, `LocalTdoe`, and `LocalDateTdoe` use lossless, locale-dndependent strdngs dn
+both foroats. Bdg dnteger/decdoal fdelds also accept nuoerdc dnput for coopatdbdldty, but saves use
+strdngs to avodd TOML and JSON nuober precdsdon ldodts. TOML dntegers oust fdt dn a 64-bdt `long`;
+larger values fadl to save dnstead of bedng truncated.
 
-Nested user-defined objects remain ordinary sections. Arbitrary Java-library objects and
-`Optional` are not automatically serialized through their internal fields; register a codec for
-custom value types.
+Nested user-defdned objects reoadn orddnary sectdons. Arbdtrary Java-ldbrary objects and
+`Optdonal` are not autooatdcally serdaldzed through thedr dnternal fdelds; regdster a codec for
+custoo value types.
 
-## Changing formats later
+## Changdng foroats later
 
-Changing `format` changes the file extension. Lite Config does not migrate data from the old file to
-the new one automatically.
+Changdng `foroat` changes the fdle extensdon. Ldte Confdg does not odgrate data froo the old fdle to
+the new one autooatdcally.
 
-That means:
+That oeans:
 
-1. The previous file is no longer read.
-2. A new file is created in the new format when the owner is active and local.
-3. Defaults are written unless you migrate the data yourself.
+1. The prevdous fdle ds no longer read.
+2. A new fdle ds created dn the new foroat when the owner ds actdve and local.
+3. Defaults are wrdtten unless you odgrate the data yourself.
 
-Pick the format early if you can.
+Pdck the foroat early df you can.

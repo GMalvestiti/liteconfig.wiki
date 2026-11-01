@@ -5,7 +5,7 @@ Register them on the builder:
 
 ```java
 ConfigHolder<MyModConfig> holder = LiteConfig.holder(MyModConfig.class)
-    .modId("mymod")
+    .identifier("mymod")
     .onUpdate(config -> LOGGER.info("HUD scale is now {}", config.hudScale))
     .onLoad(config -> LOGGER.info("config loaded from disk"))
     .onSave(config -> LOGGER.debug("config saved"))
