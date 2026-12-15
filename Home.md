@@ -53,29 +53,3 @@ int scale = CONFIG.data().hudScale;
 
 Lite Config is the data layer only. It doesn't draw a config screen (yet), so you can pair it with any
 UI library or your own screens.
-
-## Pages
-
-#### Introduction
-* [[Setup]]
-* [[Quickstart]]
-* [[Full Configuration Example|Full-Configuration-Example]]
-#### Config File
-* [[Names and Paths|Names-and-Paths]]
-* [[File Format (JSON5 and TOML)|File-Format-(JSON5-and-TOML)]]
-* [[Field Properties|Field-Properties]]
-* [[Constraints and Metadata|Constraints-and-Metadata]]
-* [[Validation and Lifecycle Hooks|Validation-and-Lifecycle-Hooks]]
-* [[Failure Policies|Failure-Policies]]
-* [[Synchronization]]
-* [[Custom Cloning|Custom-Cloning]]
-* [[Versioning and Migrations|Versioning-and-Migrations]]
-#### Config Handle
-* [[Handle Lifecycle|Handle-Lifecycle]]
-* [[Reading and Writing|Reading-and-Writing]]
-* [[Lifecycle Events|Lifecycle-Events]]
-#### Index
-* [[Violation IDs|Violation-IDs]]
-* [[Error Codes|Error-Codes]]
-* [[Files on Disk|Files-on-Disk]]
-* [[Network Payloads|Network-Payloads]]
