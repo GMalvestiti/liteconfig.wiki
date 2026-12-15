@@ -3,7 +3,6 @@
     name = "mymodfile",
     path = "mymod/mymoddir1/mymoddir2",
     type = ConfigType.SERVER,
-    readOnly = false,
     format = ConfigFormat.JSON,
     comment = "MyMod settings.",
     version = 3,
@@ -15,7 +14,7 @@
 )
 public final class MyModConfig implements ConfigExtension {
 
-    @Entry(
+    @Property(
         name = "hud_scale",
         comment = "Scale of the HUD, from 1 to 4.",
         translationKey = "mymod.config.hud_scale",
@@ -25,7 +24,7 @@ public final class MyModConfig implements ConfigExtension {
     @Range(min = 1, max = 4)
     public int hudScale = 2;
 
-    @Entry(
+    @Property(
         comment = "Rendering backend. Applied after the next restart.",
         restart = true,
         sync = SyncMode.ENABLED
@@ -34,25 +33,25 @@ public final class MyModConfig implements ConfigExtension {
 
     @AllowedValues(
         value = {"mysql", "sqlite"},
-        normalize = EntryNormalization.NONE,
+        normalize = PropertyNormalization.NONE,
         trim = true
     )
     public String database = "sqlite";
 
-    @AllowedValues(value = {"fast", "safe"}, normalize = EntryNormalization.UPPER_CASE)
+    @AllowedValues(value = {"fast", "safe"}, normalize = PropertyNormalization.UPPER_CASE)
     public String mode = "SAFE";
 
-    @AllowedValues(value = {"Custom", "Default"}, normalize = EntryNormalization.NONE, trim = false)
+    @AllowedValues(value = {"Custom", "Default"}, normalize = PropertyNormalization.NONE, trim = false)
     public String label = "Custom";
 
     @NotBlank
     @Length(max = 16)
     @Pattern("[a-z0-9_]+")
-    @Entry(comment = {"Profile used by server rules.", "Must be lowercase, alphanumeric, or underscore."})
+    @Property(comment = {"Profile used by server rules.", "Must be lowercase, alphanumeric, or underscore."})
     public String profileName = "default";
 
     @NotNull
-    @Entry(comment = "Server-owned spawn range.", sync = SyncMode.ENABLED)
+    @Property(comment = "Server-owned spawn range.", sync = SyncMode.ENABLED)
     public IntRange spawnRange = new IntRange(1, 12);
 
     public Display display = new Display();
@@ -103,7 +102,7 @@ public final class MyModConfig implements ConfigExtension {
     }
 
     public static final class Display {
-        @Entry(comment = "Show contextual hints.")
+        @Property(comment = "Show contextual hints.")
         public boolean showHints = true;
 
         @Length(max = 32)
@@ -170,10 +169,10 @@ synchronization.
 ```java
 public final class MyMod implements ModInitializer {
 
-    public static ConfigHolder<MyModConfig> config = LiteConfig.holder(MyModConfig.class, codecs -> codecs
+    public static ConfigHandle<MyModConfig> config = LiteConfig.handle(MyModConfig.class, codecs -> codecs
             .registerCodec(IntRange.class, IntRange.CODEC)
             .registerStreamCodec(IntRange.class, IntRange.STREAM_CODEC))
-        .identifier("mymod")
+        .label("mymod")
         .onUpdate(state -> System.out.println("HUD scale is now " + state.hudScale))
         .onSave(state -> System.out.println("Saved MyMod config"))
         .create();
@@ -188,7 +187,7 @@ public final class MyMod implements ModInitializer {
         snapshot.display.hiddenHints.add("crafting");
 
         // Validated in-memory update.
-        UpdateResult result = config.update(state -> {
+        OperationResult result = config.update(state -> {
             state.hudScale = 3;
             state.display.hiddenHints = new ArrayList<>(
                 snapshot.display.hiddenHints
@@ -200,7 +199,7 @@ public final class MyMod implements ModInitializer {
         }
 
         // Update and save.
-        UpdateResult saved = config.updateAndSave(state ->
+        OperationResult saved = config.updateAndSave(state ->
             state.spawnRange = new IntRange(2, 24)
         );
         System.out.println("Saved: " + saved.accepted());

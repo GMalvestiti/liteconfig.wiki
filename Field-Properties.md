@@ -1,34 +1,34 @@
-`@Entry` controls how one field appears in the file and how Lite Config treats it at runtime.
+`@Property` controls how one field appears in the file and how Lite Config treats it at runtime.
 `@Config(comment = ...)` does the same for the file header comment.
 
 ```java
 @Config(name = "mymod", comment = "Settings for MyMod.")
 public final class MyModConfig {
 
-    @Entry(name = "hud_scale", comment = "Scale of the HUD overlay, 1 to 4.")
+    @Property(name = "hud_scale", comment = "Scale of the HUD overlay, 1 to 4.")
     public int hudScale = 2;
 
-    @Entry(restart = true, comment = "Takes effect on the next launch.")
+    @Property(restart = true, comment = "Takes effect on the next launch.")
     public String worldPreset = "default";
 
-    @Entry(comment = {"Enable the particle overlay.", "Disable on low-end hardware."})
+    @Property(comment = {"Enable the particle overlay.", "Disable on low-end hardware."})
     public boolean particleOverlay = true;
 }
 ```
 
-## Entry options
+## Property options
 
 **`name`** changes the persisted key without changing the Java field name. Use it when you want
 `snake_case` on disk, need to keep an old key after a Java rename, or need a key that is not a
 legal Java identifier.
 
-**`comment`** writes text above the entry. One array item becomes one line. An empty string becomes a
+**`comment`** writes text above the property. One array item becomes one line. An empty string becomes a
 blank comment line. If a string contains newlines, Lite Config splits it into multiple comment
 lines.
 
 ```java
-@Entry(comment = "Single line.")
-@Entry(comment = {"Line one.", "Line two."})
+@Property(comment = "Single line.")
+@Property(comment = {"Line one.", "Line two."})
 ```
 
 The file format decides how comments are rendered:
@@ -44,9 +44,9 @@ next game startup. Save the change with `save()` or `updateAndSave()` to keep it
 changes memory.
 
 ```java
-UpdateResult result = holder.update(config -> config.worldPreset = "flat");
+OperationResult result = handle.update(config -> config.worldPreset = "flat");
 result.accepted(); // true when the candidate passes validation
-holder.pending();  // contains the requested restart value
+handle.pending();  // contains the requested restart value
 ```
 
 For remote join behavior and `RestartSyncPolicy`, see [[Synchronization]].
@@ -72,7 +72,7 @@ synchronize.
 change:
 
 ```java
-@Entry(listener = "applyHudScale")
+@Property(listener = "applyHudScale")
 public int hudScale = 2;
 
 private void applyHudScale(Integer oldValue, Integer newValue, boolean fromSync) {
@@ -87,15 +87,15 @@ void method(BoxedFieldType oldValue, BoxedFieldType newValue, boolean fromSync)
 ```
 
 Primitive fields use boxed types such as `Integer`. Inherited and private methods work. Lite Config
-checks the listener while building the holder and reports
-`INVALID_ENTRY_LISTENER` for a bad declaration.
+checks the listener while building the handle and reports
+`INVALID_PROPERTY_LISTENER` for a bad declaration.
 
 Field listeners run synchronously on the initiating thread, only after an accepted change that
 actually changed the value. They do not run for a rejected update or a no-op update. The new state
 is already published when the listener runs. If a listener needs game-thread code, explicitly use
 native `client.execute(...)` or `server.execute(...)`.
 
-For operation-level notifications taking `Consumer<T>`, see [[Lifecycle Events]].
+For operation-level notifications taking `Consumer<T>`, see [[Lifecycle Events|Lifecycle-Events]].
 
 ## Ignoring a field
 

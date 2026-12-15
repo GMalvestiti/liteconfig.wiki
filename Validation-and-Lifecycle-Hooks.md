@@ -30,7 +30,7 @@ public final class MyModConfig implements ConfigExtension {
 ## Hook order
 
 - `afterLoad()` runs after deserialization and before validation.
-- `validate(...)` runs during holder creation, after each load, and before each update is published,
+- `validate(...)` runs during handle creation, after each load, and before each update is published,
   but only after all declared constraints pass.
 - `beforeSave()` runs on a private copy immediately before the file is written.
 
@@ -54,21 +54,22 @@ Examples:
 - Sort a list before saving in `beforeSave()`.
 
 For simple bounds and fixed sets, prefer annotations such as `@Range`, `@Pattern`, `@Length`, and
-`@AllowedValues`; see [[Constraints and Metadata]] for their behavior and metadata.
+`@AllowedValues`; see [[Constraints and Metadata|Constraints-and-Metadata]] for their behavior and metadata.
 
 ## Validation failures
 
-With `updateFailurePolicy = FALLBACK`, rejected updates come back on `UpdateResult`:
+With `updateFailurePolicy = FALLBACK`, rejected updates come back on `OperationResult`:
 
 ```java
-UpdateResult result = holder.updateAndSave(config -> config.hudScale = 99);
+OperationResult result = handle.updateAndSave(config -> config.hudScale = 99);
 if (!result.accepted()) {
     result.violations().forEach(v -> LOGGER.warn("{}: {}", v.id(), v.message()));
 }
 ```
 
 With `STRICT`, the same violations are available from `LiteConfigException.violations()`.
+[[Violation IDs|Violation-IDs]] lists the ids Lite Config reports.
 
-Load-time validation failures follow `@Config.readFailurePolicy`; see [[Failure Policies]].
-These hooks belong to the config model itself. To react after a holder finishes loading, updating,
-or saving, use [[Lifecycle Events]] instead.
+Load-time validation failures follow `@Config.readFailurePolicy`; see [[Failure Policies|Failure-Policies]].
+These hooks belong to the config model itself. To react after a handle finishes loading, updating,
+or saving, use [[Lifecycle Events|Lifecycle-Events]] instead.

@@ -1,11 +1,11 @@
 Constraint annotations define which values a field accepts. Lite Config checks them on load and on
-every update. The same rules are also available through `ConfigHolder#metadata()`.
+every update. The same rules are also available through `ConfigHandle#metadata()`.
 
 ```java
 @Config(name = "mymod")
 public final class MyModConfig {
 
-    @Entry(comment = "Scale of the HUD overlay.")
+    @Property(comment = "Scale of the HUD overlay.")
     @Range(min = 1, max = 8)
     public int hudScale = 2;
 
@@ -42,16 +42,16 @@ inclusive.
 case-insensitive, so `"MySQL"` still matches `{"mysql", "sqlite"}`. Its `normalize` option controls
 the accepted value's stored case:
 
-| `EntryNormalization` | Result |
+| `PropertyNormalization` | Result |
 |---|---|
 | `LOWER_CASE` (default) | `"MySQL"` becomes `"mysql"` |
 | `UPPER_CASE` | `"safe"` becomes `"SAFE"` |
 | `NONE` | Input case is preserved; membership stays case-insensitive |
 
 ```java
-import com.gmalvestiti.minecraft.liteconfig.api.EntryNormalization;
+import com.gmalvestiti.minecraft.liteconfig.api.PropertyNormalization;
 
-@AllowedValues(value = {"fast", "safe"}, normalize = EntryNormalization.UPPER_CASE)
+@AllowedValues(value = {"fast", "safe"}, normalize = PropertyNormalization.UPPER_CASE)
 public String mode = "safe"; // published as "SAFE"
 ```
 
@@ -63,7 +63,7 @@ meaningful. `NONE` preserves case but still trims unless explicitly disabled.
 @AllowedValues({"mysql", "sqlite"})
 public String database = " MySQL "; // published as "mysql"
 
-@AllowedValues(value = {"Custom", "Default"}, normalize = EntryNormalization.NONE, trim = false)
+@AllowedValues(value = {"Custom", "Default"}, normalize = PropertyNormalization.NONE, trim = false)
 public String label = "Custom"; // case and surrounding whitespace are kept exactly
 ```
 
@@ -87,7 +87,7 @@ A constraint must fit the field type:
 - `@NotBlank` for `String`.
 
 Invalid declarations are config-model errors, not runtime data errors. Lite Config reports them as
-`INVALID_CONSTRAINT` when the holder is built. That includes:
+`INVALID_CONSTRAINT` when the handle is built. That includes:
 
 - A constraint on the wrong type.
 - A `@Range` bound using `NaN`.
@@ -102,7 +102,7 @@ When a value breaks a declared rule, the update is rejected and the current stat
 place:
 
 ```java
-UpdateResult result = holder.update(config -> config.hudScale = 12);
+OperationResult result = handle.update(config -> config.hudScale = 12);
 result.accepted();                       // false
 result.violations().getFirst().id();    // "range.hudScale"
 ```
@@ -110,7 +110,7 @@ result.violations().getFirst().id();    // "range.hudScale"
 For a fixed set of values:
 
 ```java
-UpdateResult result = holder.update(config -> config.database = "postgres");
+OperationResult result = handle.update(config -> config.database = "postgres");
 result.accepted();                       // false
 result.violations().getFirst().id();    // "value.database"
 ```
@@ -125,7 +125,12 @@ Violation ids follow the rule name and the persisted field path:
 - `notnull.exportPath`
 - `notblank.displayName`
 
-Nested fields use their full persisted path, such as `range.section.max_depth`.
+Nested fields use their full persisted path, such as `range.section.max_depth`. See
+[[Violation IDs|Violation-IDs]] for every id Lite Config reports.
+
+Each built-in property violation also exposes that persisted path through `Violation.path()`.
+Custom validators can attach their own path with `Violation.atPath(...)`; use `Violation.of(...)`
+when a rule does not target one property.
 
 All declared constraints run before `validate(...)`. If any fail, Lite Config reports those
 violations and skips the custom validator. Otherwise, `validate(...)` runs on the candidate
@@ -138,21 +143,23 @@ fields, such as `minimum <= maximum`.
 
 ## File comments
 
-Declared comments come only from `@Config(comment = ...)` and `@Entry(comment = ...)`. Defaults,
+Declared comments come only from `@Config(comment = ...)` and `@Property(comment = ...)`. Defaults,
 constraints, restart rules, and migration versions stay in metadata and validation results, but are
 not turned into file comments automatically.
 
 ## Reading constraints from metadata
 
 ```java
-ConfigMetadata metadata = holder.metadata();
+ConfigMetadata metadata = handle.metadata();
 
 ConfigProperty database = metadata.property("database").orElseThrow();
 database.constraints().allowedValues();  // ["mysql", "sqlite"]
+database.declaredType();                 // full Java type, including generic arguments
 
 ConfigProperty hudScale = metadata.property("hudScale").orElseThrow();
 hudScale.defaultValue();                 // 2
 hudScale.constraints().max();            // OptionalDouble[8.0]
+hudScale.restart();                      // includes restart inherited from a parent section
 
 metadata.flatten().forEach(property ->
     System.out.println(property.path() + " -> " + property.type().getSimpleName()));

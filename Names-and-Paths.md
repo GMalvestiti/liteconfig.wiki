@@ -25,13 +25,13 @@ public final class WorldRulesConfig {
 }
 ```
 
-Holders can be created before Minecraft starts. WORLD settings load automatically when a world
-loads and return to defaults when it closes. Before a world loads, a WORLD holder has no file and
+Handles can be created before Minecraft starts. WORLD settings load automatically when a world
+loads and return to defaults when it closes. Before a world loads, a WORLD handle has no file and
 cannot save local changes. CLIENT settings are available only in the physical client game, not on
 a dedicated server.
 
 Ownership does **NOT** enable sync. SERVER/WORLD values synchronize only when marked with
-`@Config.sync` or `@Entry.sync`; CLIENT never synchronizes, and sync settings on a CLIENT config are ignored with a warning in the log.
+`@Config.sync` or `@Property.sync`; CLIENT never synchronizes, and sync settings on a CLIENT config are ignored with a warning in the log.
 
 ## Layout
 
@@ -59,10 +59,12 @@ End, and custom dimensions.
 
 Config files share the config directory with every other mod, so give generic names a `path`
 such as your mod id, or a `baseDir`. Missing directories are created only for active local
-persistence.
-`holder.type()` reports ownership. `holder.isActive()` is true when local settings are available or
-server settings are active. `holder.path()` returns the active local file when there is one; an
-unbound WORLD holder has no path.
+persistence. Backups, caches, and other files Lite Config keeps next to them are listed in
+[[Files on Disk|Files-on-Disk]].
+
+`handle.type()` reports ownership. `handle.isActive()` is true when local settings are available or
+server settings are active. `handle.path()` returns the active local file when there is one; an
+unbound WORLD handle has no path.
 
 ## Rules for `name`
 

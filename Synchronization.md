@@ -3,7 +3,7 @@ and independent of ownership. CLIENT configs are local preferences and never syn
 
 Ownership is not the side that reads a value. A setting used by rendering or other client code can
 still be server-owned: declare it as SERVER (or WORLD for per-world rules) in common code and mark
-it for sync. The same holder then exposes the server's value on clients. Reserve CLIENT for
+it for sync. The same handle then exposes the server's value on clients. Reserve CLIENT for
 preferences that servers must not override.
 
 ```java
@@ -25,7 +25,7 @@ fields clients need:
 ```java
 @Config(name = "rules")
 public final class RulesConfig {
-    @Entry(sync = SyncMode.ENABLED)
+    @Property(sync = SyncMode.ENABLED)
     public int maxTeamSize = 4;
 
     public String localLogPath = "logs/audit";
@@ -35,19 +35,19 @@ public final class RulesConfig {
 Nested objects follow the same rule: enable sync on a config or object to include its fields,
 or enable it on one field to sync only that value.
 
-`@Entry.sync` takes a `SyncMode`: `INHERIT` (the default), `ENABLED`, or `DISABLED`.
+`@Property.sync` takes a `SyncMode`: `INHERIT` (the default), `ENABLED`, or `DISABLED`.
 Config-level `@Config.sync` defaults to `DISABLED` and accepts `ENABLED` or `DISABLED`. A disabled
 config can still sync individual fields. Fields inherit their parent setting unless you choose
 `ENABLED` or `DISABLED`; comments and listeners do not affect sync.
 
-Use `@Entry(sync = SyncMode.DISABLED)` to opt out of inherited synchronization:
+Use `@Property(sync = SyncMode.DISABLED)` to opt out of inherited synchronization:
 
 ```java
 @Config(name = "rules", sync = SyncMode.ENABLED)
 public final class RulesConfig {
     public int maxTeamSize = 4;
 
-    @Entry(sync = SyncMode.DISABLED)
+    @Property(sync = SyncMode.DISABLED)
     public String localLogPath = "logs/audit";
 }
 ```
@@ -56,18 +56,26 @@ Disabling sync on an object excludes all its nested fields, even if one of them 
 Excluded values still save and validate normally; each client keeps its own value. Use
 `SyncMode.INHERIT` to follow the parent setting.
 
-You can inspect synced properties through `holder.metadata().synced()`.
+You can inspect synced properties through `handle.metadata().synced()`.
 
 ## Join flow and updates
 
 Sync is one-way: the server chooses the values clients use for enabled settings.
 
+At world startup, LiteConfig creates or reads `liteconfig/server-id` in the world directory. This
+identity keeps sync caches associated with the same world, even if its address changes. The file
+is prepared even when no configs currently use sync, so later registrations do not require disk
+I/O when a player joins. Integrated servers get one id per world, so the cache stays in the world-based
+location. Cached entries unused for 30 days are pruned.
+
 When a client joins, it receives the selected settings for each enabled config. LiteConfig checks
 them before applying them. While connected, server-controlled settings cannot be changed locally.
-Other values keep their local settings. Ordinary synced values do not overwrite the client's config
-file; SERVER restart-only selections are saved for the next game startup.
 
-Listeners and holder events run after synced values are applied.
+Other values keep their local settings. Synced SERVER values are written to the client's config file
+by default; see [[Disconnect and restart persistence|Synchronization#disconnect-and-restart-persistence]]
+for how to change this behavior.
+
+Listeners and handle events run after synced values are applied.
 
 When the server changes an enabled setting, it sends the updated synced settings for that config.
 Fields you excluded from sync remain local to each client.
@@ -81,8 +89,8 @@ WORLD uses the settings sent when the player joins. Later restart-only changes w
 joins that world again. A local world loads its own saved settings whenever it opens. No WORLD
 settings are shared between worlds.
 
-When synced restart settings are waiting to take effect, `holder.pending()` exposes the requested
-values. See [[Reading and Writing]] for how the pending snapshot relates to `data()` and `copy()`.
+When synced restart settings are waiting to take effect, `handle.pending()` exposes the requested
+values. See [[Reading and Writing|Reading-and-Writing]] for how the pending snapshot relates to `data()` and `copy()`.
 
 `@Config.restartSyncPolicy` only chooses what happens during join sync:
 
@@ -94,7 +102,7 @@ values. See [[Reading and Writing]] for how the pending snapshot relates to `dat
 ```java
 @Config(name = "rules", sync = SyncMode.ENABLED, restartSyncPolicy = RestartSyncPolicy.DISCONNECT)
 public final class Rules {
-    @Entry(restart = true)
+    @Property(restart = true)
     public boolean customMovement = true;
 }
 ```
@@ -107,12 +115,20 @@ Only active server values are synchronized; pending restart-only edits are not b
 
 ## Disconnect and restart persistence
 
-Disconnect restores local settings. SERVER restart selections stay pending and are saved to the
-client's normal config file for the next game startup; disconnect neither activates nor erases
-them. Other synced SERVER values do not overwrite local files. WORLD restart selections are not
-saved to a shared startup file: a local world loads its own file, and a remote world sends its
-current settings when you join. Remote WORLD pending selections are cleared on disconnect. Received
-settings are validated before use.
+Disconnect restores the local settings that were active in memory before connecting. It does not
+undo changes already written to the config file.
+
+For SERVER configs, `overrideOnSync` defaults to `true`: synced values overwrite the corresponding
+values in the client's normal config file and remain there after disconnect. Joining another server
+can overwrite those values again. Fields excluded from sync are not overwritten.
+
+Set `@Config(overrideOnSync = false)` to keep ordinary synced values in memory only while connected.
+Synced SERVER restart-only values are still saved to the file for the next game startup. They remain
+pending after disconnect and do not become active until the game restarts.
+
+WORLD configs do not use `overrideOnSync` or save remote restart selections to a shared startup file.
+A local world loads its own file; a remote world sends its settings when you join. Pending remote WORLD
+selections are cleared on disconnect. Received settings are validated before use.
 
 ### Integrated servers and LAN
 

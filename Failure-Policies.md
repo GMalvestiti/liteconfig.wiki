@@ -1,5 +1,5 @@
 Each operation family has its own config-wide `FailurePolicy`. You declare them on `@Config`, and
-every holder for that config follows the same behavior.
+every handle for that config follows the same behavior.
 
 ```java
 @Config(
@@ -23,7 +23,6 @@ public final class MyModConfig {
 
 - A corrupt file or a candidate that fails validation.
 - A change refused because the config is inactive or controlled by a server.
-- A load/update refused by a registration declared with `@Config(readOnly = true, name = "...")`.
 
 It does not hide programming errors. These still propagate regardless of policy:
 
@@ -39,7 +38,7 @@ Every `LiteConfigException` includes a `ConfigError` code:
 
 ```java
 try {
-    holder.load();
+    handle.load();
 } catch (LiteConfigException ex) {
     if (ex.error() == ConfigError.IO_LOAD_FAILURE) {
         // file is missing or unreadable
@@ -47,7 +46,7 @@ try {
 }
 ```
 
-Branch on `ex.error()`, not on the message text.
+Branch on `ex.error()`, not on the message text. [[Error Codes|Error-Codes]] lists every code.
 
 ## Read fallback behavior
 
@@ -56,10 +55,12 @@ When `readFailurePolicy = FALLBACK` handles a corrupt or invalid file:
 1. Lite Config renames the bad file to `<filename>.corrupt-<timestamp>`.
 2. Defaults become the published state.
 3. During active local `create()`, those defaults are written back immediately.
-4. During a later `load()`, the defaults stay in memory until the next save.
+4. During a later `load()`, the defaults stay in memory until the next save, and `load()` returns
+   `OperationResult.Rejected`. An invalid file reports its failed rules; a malformed or unreadable
+   file reports a `handle.load` violation.
 
 That gives the player a working config again while preserving the original file for recovery.
-An unbound WORLD holder uses defaults until a world opens. Invalid server settings are not treated
-as a bad local file; sync fails with `SYNC_FAILED`.
+An unbound WORLD handle uses defaults until a world opens. Invalid server settings are not treated
+as a bad local file; the client keeps its values and disconnects with a sync failure message.
 
 Restart-sync behavior is separate from failure policies; see [[Synchronization]].
